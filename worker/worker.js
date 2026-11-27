@@ -1,11 +1,14 @@
-// Cardex proxy: a Cloudflare Worker that keeps your Anthropic API key secret.
-// mode "scan": the app sends a photo; Claude checks it's a real car and identifies it.
-// mode "search": the app sends a text query; Claude returns matching cars.
+// Cardex server: a Cloudflare Worker.
+//  - AI:       POST /            {mode:"scan", image, hint} | {mode:"search", query}
+//  - Accounts: POST /signup, POST /login, POST /logout, GET /me   (username + password, no email)
+//  - Cars:     GET /cars, PUT /cars/:id, DELETE /cars/:id         (needs "Authorization: Bearer <token>")
+//  - Players:  GET /users?q=prefix, GET /u/:username              (public collections, without personal photos)
 //
 // Settings (Cloudflare dashboard > your Worker > Settings > Variables and Secrets):
 //   ANTHROPIC_API_KEY  (secret, required)  your key from console.anthropic.com
 //   ALLOWED_ORIGIN     (text, recommended) e.g. https://duckkyinc.github.io  so only your site can use it
 //   MODEL              (text, optional)    defaults to claude-sonnet-5-5
+// Bindings: a KV namespace bound as CARDEX (stores accounts, sessions and collections).
 
 const FIELDS = `{"make":"Toyota","model":"Supra","year":"1998","trim":"Turbo","body":"coupe","paint":"#c8102e","color":"Red","engine":"3.0L twin-turbo I6","hp":320,"drivetrain":"RWD","topSpeed":155,"zeroTo60":4.6,"origin":"Japan","msrpNew":40000,"value":95000,"rarity":"epic","fact":"One short fun fact.","wiki":"Toyota Supra"}`;
 const RULES = `Field rules: body is one of sedan, coupe, hatchback, suv, truck, van, convertible, supercar, wagon. paint is a hex colour. msrpNew = original US base price in USD (number). value = typical current US market value in USD in average condition (number). hp, topSpeed (mph), zeroTo60 (seconds) are numbers or null. rarity: common = everyday cars; uncommon = enthusiast or older cars; rare = sports cars and classics; epic = supercars and sought-after icons; legendary = hypercars, one-offs, museum pieces. wiki = the exact title of the English Wikipedia article for this model or generation.`;
@@ -19,26 +22,149 @@ const SEARCH = q => `You are the car encyclopedia of Cardex. The user searched: 
 Reply ONLY one JSON object: {"results":[${FIELDS}]}
 ${RULES}`;
 
+const SESSION_TTL = 60 * 60 * 24 * 90; // 90 days
+const PBKDF2_ITERATIONS = 50000;
+const USER_RE = /^[a-z0-9_]{3,20}$/;
+const ID_RE = /^[a-z0-9]{6,40}$/;
+
+const enc = new TextEncoder();
+const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+const randHex = n => hex(crypto.getRandomValues(new Uint8Array(n)));
+const sha256 = async s => hex(await crypto.subtle.digest('SHA-256', enc.encode(s)));
+async function hashPassword(password, saltHex) {
+  const key = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
+  const salt = new Uint8Array(saltHex.match(/../g).map(h => parseInt(h, 16)));
+  return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: PBKDF2_ITERATIONS }, key, 256));
+}
+function same(a, b) { // constant-time string compare
+  if (a.length !== b.length) return false;
+  let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+
 export default {
   async fetch(request, env) {
+    const url = new URL(request.url);
+    const path = url.pathname.replace(/\/+$/, '') || '/';
     const origin = request.headers.get('Origin') || '';
     const allowed = env.ALLOWED_ORIGIN || '*';
     const cors = {
       'Access-Control-Allow-Origin': allowed,
-      'Access-Control-Allow-Methods': 'POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'content-type',
+      'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+      'Access-Control-Allow-Headers': 'content-type, authorization',
+      'Access-Control-Max-Age': '86400',
       'Vary': 'Origin',
     };
     const reply = (body, status = 200) =>
       new Response(JSON.stringify(body), { status, headers: { ...cors, 'content-type': 'application/json' } });
 
     if (request.method === 'OPTIONS') return new Response(null, { headers: cors });
-    if (request.method !== 'POST') return reply({ error: 'POST only' }, 405);
     if (allowed !== '*' && origin !== allowed) return reply({ error: 'origin not allowed' }, 403);
-    if (!env.ANTHROPIC_API_KEY) return reply({ error: 'ANTHROPIC_API_KEY is not set' }, 500);
 
-    let body;
-    try { body = await request.json(); } catch { return reply({ error: 'bad json' }, 400); }
+    const readJson = async () => { try { return await request.json(); } catch { return null; } };
+    const KV = env.CARDEX;
+
+    // ---------- accounts ----------
+    async function startSession(username) {
+      const token = randHex(32);
+      await KV.put('s:' + await sha256(token), username, { expirationTtl: SESSION_TTL });
+      return reply({ token, username });
+    }
+    async function whoami() {
+      const m = (request.headers.get('Authorization') || '').match(/^Bearer ([a-f0-9]{64})$/);
+      return m ? KV.get('s:' + await sha256(m[1])) : null;
+    }
+
+    if (path === '/signup' || path === '/login') {
+      if (!KV) return reply({ error: 'Accounts are not set up on the server' }, 500);
+      if (request.method !== 'POST') return reply({ error: 'POST only' }, 405);
+      const b = await readJson();
+      const username = String(b?.username || '').trim().toLowerCase();
+      const password = String(b?.password || '');
+      if (!USER_RE.test(username)) return reply({ error: 'Usernames are 3–20 letters, numbers or _' }, 400);
+      if (password.length < 6 || password.length > 200) return reply({ error: 'Passwords need at least 6 characters' }, 400);
+
+      if (path === '/signup') {
+        if (await KV.get('u:' + username)) return reply({ error: 'That username is taken' }, 409);
+        const salt = randHex(16);
+        await KV.put('u:' + username, JSON.stringify({ salt, hash: await hashPassword(password, salt), created: Date.now() }));
+        return startSession(username);
+      }
+
+      const failKey = 'f:' + username;
+      const fails = Number(await KV.get(failKey)) || 0;
+      if (fails >= 8) return reply({ error: 'Too many wrong passwords. Try again in 15 minutes.' }, 429);
+      const user = JSON.parse(await KV.get('u:' + username) || 'null');
+      if (!user || !same(await hashPassword(password, user.salt), user.hash)) {
+        await KV.put(failKey, String(fails + 1), { expirationTtl: 900 });
+        return reply({ error: 'Wrong username or password' }, 401);
+      }
+      if (fails) await KV.delete(failKey);
+      return startSession(username);
+    }
+
+    if (path === '/logout' && request.method === 'POST') {
+      const m = (request.headers.get('Authorization') || '').match(/^Bearer ([a-f0-9]{64})$/);
+      if (m && KV) await KV.delete('s:' + await sha256(m[1]));
+      return reply({ ok: true });
+    }
+
+    // ---------- public profiles ----------
+    if (request.method === 'GET' && path === '/users') {
+      if (!KV) return reply({ users: [] });
+      const q = (url.searchParams.get('q') || '').trim().toLowerCase().replace(/^@/, '');
+      if (!/^[a-z0-9_]{1,20}$/.test(q)) return reply({ users: [] });
+      const page = await KV.list({ prefix: 'u:' + q, limit: 20 });
+      return reply({ users: page.keys.map(k => k.name.slice(2)) });
+    }
+    if (request.method === 'GET' && path.startsWith('/u/')) {
+      if (!KV) return reply({ error: 'not found' }, 404);
+      const name = path.slice(3).toLowerCase();
+      if (!USER_RE.test(name) || !(await KV.get('u:' + name))) return reply({ error: 'No player with that name' }, 404);
+      const page = await KV.list({ prefix: `c:${name}:`, limit: 1000 });
+      const cars = (await Promise.all(page.keys.map(k => KV.get(k.name, 'json')))).filter(Boolean)
+        .map(({ photo, ...car }) => car); // personal photos stay private
+      return reply({ username: name, cars });
+    }
+
+    if (path === '/me' || path.startsWith('/cars')) {
+      if (!KV) return reply({ error: 'Accounts are not set up on the server' }, 500);
+      const username = await whoami();
+      if (!username) return reply({ error: 'Please log in again' }, 401);
+      if (path === '/me') return reply({ username });
+
+      const prefix = `c:${username}:`;
+      if (path === '/cars' && request.method === 'GET') {
+        const keys = [];
+        let cursor;
+        do {
+          const page = await KV.list({ prefix, cursor, limit: 1000 });
+          keys.push(...page.keys.map(k => k.name));
+          cursor = page.list_complete ? null : page.cursor;
+        } while (cursor && keys.length < 3000);
+        const cars = (await Promise.all(keys.map(k => KV.get(k, 'json')))).filter(Boolean);
+        return reply({ cars });
+      }
+      const id = path.slice('/cars/'.length);
+      if (!ID_RE.test(id)) return reply({ error: 'bad id' }, 400);
+      if (request.method === 'PUT') {
+        const text = await request.text();
+        if (text.length > 300_000) return reply({ error: 'car too large' }, 413);
+        let car; try { car = JSON.parse(text); } catch { return reply({ error: 'bad json' }, 400); }
+        if (!car || typeof car !== 'object' || Array.isArray(car)) return reply({ error: 'bad car' }, 400);
+        car.id = id;
+        await KV.put(prefix + id, JSON.stringify(car));
+        return reply({ ok: true });
+      }
+      if (request.method === 'DELETE') { await KV.delete(prefix + id); return reply({ ok: true }); }
+      return reply({ error: 'method not allowed' }, 405);
+    }
+
+    // ---------- AI (scan / search) ----------
+    if (path !== '/' || request.method !== 'POST') return reply({ error: 'not found' }, 404);
+    if (!env.ANTHROPIC_API_KEY) return reply({ error: 'ANTHROPIC_API_KEY is not set' }, 500);
+    const body = await readJson();
+    if (!body) return reply({ error: 'bad json' }, 400);
 
     let content, maxTokens;
     if (body.mode === 'search') {

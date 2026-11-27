@@ -127,6 +127,13 @@ dl.spec dt{color:var(--mute)}dl.spec dd{margin:0;font-weight:600}
 .mine img{width:72px;height:54px;object-fit:cover;border-radius:10px}
 .acts{display:flex;gap:10px}.acts .btn{flex:1}
 .fix{display:flex;gap:8px}.fix .field{flex:1}
+.acct{display:inline-flex;align-items:center;gap:6px;min-height:44px;min-width:44px;justify-content:center;border-radius:999px;border:1.5px solid var(--line);padding:0 10px;font-weight:700;font-size:14px}
+.acct svg{width:20px;height:20px}.acct span:empty{display:none}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--bg);border-radius:12px;padding:4px}
+.seg button{min-height:42px;border-radius:9px;font-weight:700;color:var(--mute)}.seg button[aria-selected=true]{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px #0002}
+.ulist{display:grid;gap:8px}
+.urow{display:flex;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 14px;min-height:56px;text-align:left;font-weight:700}
+.urow i{width:36px;height:36px;border-radius:50%;background:var(--y);color:var(--yink);display:grid;place-items:center;font-style:normal;font-weight:850;text-transform:uppercase;flex:none}
 .toast{position:fixed;left:50%;top:calc(12px + var(--top));transform:translateX(-50%);z-index:50;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:14px;font-weight:650;max-width:calc(100% - 32px);box-shadow:0 8px 30px #0004}
 </style>
 </head>
@@ -159,7 +166,7 @@ dl.spec dt{color:var(--mute)}dl.spec dd{margin:0;font-weight:600}
 
 <!-- COLLECTION -->
 <section class="view hide" id="v-col">
-  <div class="vh"><h1>Collection</h1><button class="link" id="selBtn">Select</button></div>
+  <div class="vh"><h1>Collection</h1><div style="display:flex;gap:6px;align-items:center"><button class="link" id="selBtn">Select</button><button class="acct" id="acctBtn" aria-label="Account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8.5" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span id="acctName"></span></button></div></div>
   <div class="stats">
     <div class="stat"><b id="sCount">0</b><span>Cars</span></div>
     <div class="stat"><b id="sValue">$0</b><span>Garage value</span></div>
@@ -180,6 +187,15 @@ dl.spec dt{color:var(--mute)}dl.spec dd{margin:0;font-weight:600}
 <!-- SEARCH -->
 <section class="view hide" id="v-search">
   <div class="vh"><h1>Search</h1></div>
+  <div class="seg hide" id="sSeg" style="margin-bottom:12px"><button type="button" id="segCars" aria-selected="true">Cars</button><button type="button" id="segPlayers" aria-selected="false">Players</button></div>
+  <div id="prof" class="hide">
+    <button class="link" id="profBack" style="padding:0;margin-bottom:6px">‹ Back</button>
+    <div class="top" style="margin-bottom:12px"><h2 id="profName" style="font-size:26px"></h2></div>
+    <div class="stats"><div class="stat"><b id="pCount">0</b><span>Cars</span></div><div class="stat"><b id="pValue">$0</b><span>Garage value</span></div><div class="stat"><b id="pRare">–</b><span>Rarest</span></div></div>
+    <div class="grid" id="pGrid"></div>
+    <div class="empty hide" id="pEmpty">No cars caught yet.</div>
+  </div>
+  <div id="sMain">
   <form class="sform" id="sform">
     <input class="field" id="sq" type="search" placeholder="Any car, even a rough idea" aria-label="Search cars" autocomplete="off">
     <button class="btn y" type="submit">Go</button>
@@ -187,6 +203,8 @@ dl.spec dt{color:var(--mute)}dl.spec dd{margin:0;font-weight:600}
   <div class="sugs" id="sugs"></div>
   <p class="err hide" id="sErr"></p>
   <div class="grid" id="sGrid"></div>
+  <div id="uList" class="ulist"></div>
+  </div>
 </section>
 
 <div class="selbar hide" id="selbar"><div><span id="selN">0 selected</span><button class="btn g" id="selPage">All on page</button><button class="btn y" id="selDel">Delete</button></div></div>
@@ -208,6 +226,26 @@ dl.spec dt{color:var(--mute)}dl.spec dd{margin:0;font-weight:600}
   <div class="acts" id="hActs"></div>
   <form class="fix hide" id="fix"><input class="field" id="fixIn" placeholder="Wrong car? Type what it is" aria-label="Correct the car"><button class="btn g" type="submit">Rescan</button></form>
   <p class="note" style="margin:0">Prices are AI estimates in US dollars, not quotes.</p>
+</div></dialog>
+<dialog id="acctDlg"><div class="sh">
+  <div id="acctOut">
+    <h3 style="font-size:24px">Save your cars</h3>
+    <p class="note" style="margin:6px 0 14px">Just a username and password. Your collection follows you to any phone, and other players can look it up.</p>
+    <div class="seg" role="tablist"><button type="button" id="segUp" aria-selected="true">Create account</button><button type="button" id="segIn" aria-selected="false">Log in</button></div>
+    <form id="acctForm" style="display:grid;gap:10px;margin-top:14px">
+      <input class="field" id="aUser" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Username" aria-label="Username" maxlength="20">
+      <input class="field" id="aPass" type="password" autocomplete="new-password" placeholder="Password (6+ characters)" aria-label="Password" maxlength="200">
+      <p class="err hide" id="aErr" style="margin:0"></p>
+      <button class="btn y" type="submit" id="aGo">Create account</button>
+      <p class="note" style="margin:0" id="aWarn">There’s no email, so a forgotten password can’t be reset. Write it down somewhere safe.</p>
+    </form>
+  </div>
+  <div id="acctIn" class="hide" style="display:grid;gap:12px">
+    <h3 style="font-size:24px" id="aHello"></h3>
+    <p class="note" style="margin:0" id="aSync"></p>
+    <p class="note" style="margin:0">Your collection is public: other players can find it by searching your username in Search → Players. Your own photos stay private.</p>
+    <div class="acts"><button class="btn r" id="aOut">Log out</button><button class="btn y" id="aClose">Done</button></div>
+  </div>
 </div></dialog>
 <div class="toast hide" id="toast"></div>
 
@@ -296,9 +334,9 @@ ${RULES}`;
 async function b64(blob){return new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(String(f.result).split(',')[1]);f.onerror=no;f.readAsDataURL(blob)})}
 async function ask(kind,arg){
  if(IN_CLAUDE){if(!sample||(kind==='scan'&&!canImg))throw{code:'no_ai'};return kind==='scan'?sample.json(SCAN(arg.hint),{images:[arg.blob]}):sample.json(SEARCH(arg.q))}
- if(!CFG.workerUrl)throw{code:'no_worker'};
+ if(!BASE)throw{code:'no_worker'};
  const body=kind==='scan'?{mode:'scan',image:await b64(arg.blob),hint:arg.hint||''}:{mode:'search',query:arg.q};
- const r=await fetch(CFG.workerUrl,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+ const r=await fetch(BASE+'/',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
  if(!r.ok)throw{code:r.status===429?'rate_limited':'upstream_error'};
  return r.json();
 }
@@ -306,14 +344,62 @@ function errCopy(c){return({no_ai:'Scanning isn’t available here. Open Cardex 
  not_granted:'Cardex needs permission to use Claude. Allow it when asked, then try again.',rate_limited:'Too many requests. Wait a minute and try again.',
  image_rejected:'That photo couldn’t be read. Try again.',invalid_json:'That came back garbled. Try again.'})[c]||'Something went wrong. Check your connection and try again.'}
 
-/* ---------- storage: this device only (IndexedDB) ---------- */
+/* ---------- storage: this device (IndexedDB), synced to your Cardex account when logged in ---------- */
 let idb=null;
+const BASE=(CFG.workerUrl||'').replace(/\/+$/,'');
+const ls={get:k=>{try{return localStorage.getItem(k)}catch(_){return null}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(_){}}};
+let tok=ls.get('cardex_token'),uname=ls.get('cardex_user'),syncing=false,syncErr='';
+const delQ=()=>{try{return JSON.parse(ls.get('cardex_del')||'[]')}catch(_){return[]}};
+const setDelQ=a=>ls.set('cardex_del',a.length?JSON.stringify(a):null);
 function openIdb(){return new Promise((ok,no)=>{const r=indexedDB.open('cardex',1);r.onupgradeneeded=()=>r.result.createObjectStore('cars',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
 function tx(mode,fn){return new Promise((ok,no)=>{const t=idb.transaction('cars',mode),q=fn(t.objectStore('cars'));t.oncomplete=()=>ok(q&&q.result);t.onerror=()=>no(t.error)})}
-async function save(c){if(idb)await tx('readwrite',s=>s.put(c));cars=cars.filter(x=>x.id!==c.id).concat(c);renderCol()}
-async function removeIds(ids){if(idb)for(const id of ids)await tx('readwrite',s=>s.delete(id));cars=cars.filter(c=>!ids.includes(c.id));renderCol()}
-async function initStore(){try{idb=await openIdb();cars=(await tx('readonly',s=>s.getAll()))||[];navigator.storage?.persist?.().catch(()=>{});$('banner').textContent='Saved on this device only.'}
- catch(_){idb=null;$('banner').textContent='This browser can’t save cars, so they reset when you close it.'}renderCol()}
+async function api(path,opt={}){
+ const r=await fetch(BASE+path,{...opt,headers:{'content-type':'application/json',...(tok?{authorization:'Bearer '+tok}:{}),...(opt.headers||{})}});
+ const j=await r.json().catch(()=>({}));
+ if(r.status===401&&tok&&path!=='/login'){tok=null;ls.set('cardex_token',null);syncErr='Your login expired. Log in again to keep syncing.';status()}
+ if(!r.ok)throw{status:r.status,error:j.error||'Something went wrong'};return j}
+const clean=c=>{const{_dirty,...x}=c;return x};
+async function save(c){if(tok)c._dirty=1;if(idb)await tx('readwrite',s=>s.put(c));cars=cars.filter(x=>x.id!==c.id).concat(c);renderCol();sync()}
+async function removeIds(ids){if(idb)for(const id of ids)await tx('readwrite',s=>s.delete(id));cars=cars.filter(c=>!ids.includes(c.id));
+ if(tok)setDelQ([...new Set(delQ().concat(ids))]);renderCol();sync()}
+async function sync(){
+ if(!tok||!BASE||syncing)return;syncing=true;syncErr='';status();
+ try{
+  let q=delQ();for(const id of q){await api('/cars/'+id,{method:'DELETE'});q=q.filter(x=>x!==id);setDelQ(q)}
+  for(const c of cars.filter(c=>c._dirty)){await api('/cars/'+c.id,{method:'PUT',body:JSON.stringify(clean(c))});delete c._dirty;if(idb)await tx('readwrite',s=>s.put(c))}
+  const {cars:cloud=[]}=await api('/cars');const gone=new Set(delQ()),have=new Set(cloud.map(c=>c.id));
+  const merged=cloud.filter(c=>c&&c.id&&!gone.has(c.id)).concat(cars.filter(c=>c._dirty&&!have.has(c.id)));
+  if(idb)await tx('readwrite',s=>{s.clear();merged.forEach(c=>s.put(c))});cars=merged;renderCol();
+ }catch(e){if(tok)syncErr='Couldn’t reach your account. Your cars are safe on this phone and will sync later.'}
+ finally{syncing=false;status()}}
+function status(){
+ $('acctBtn').classList.toggle('hide',IN_CLAUDE||!BASE);$('acctName').textContent=tok?uname:'';
+ $('banner').textContent=syncErr||(tok?(syncing?'Syncing…':`Saved to your account, ${uname}.`):(IN_CLAUDE||!BASE)?'Saved on this device only.':'Saved on this phone only. Tap the profile button to make an account and back it up.');
+ $('aSync').textContent=syncErr||(syncing?'Syncing…':`${cars.length} car${cars.length===1?'':'s'} saved to your account. Log in on any phone to see them.`)}
+async function initStore(){try{idb=await openIdb();cars=(await tx('readonly',s=>s.getAll()))||[];navigator.storage?.persist?.().catch(()=>{})}
+ catch(_){idb=null;syncErr='This browser can’t save cars, so they reset when you close it.'}renderCol();status();sync();
+ addEventListener('online',sync);document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})}
+
+/* ---------- account (username + password, no email) ---------- */
+let signup=true;
+function seg(up){signup=up;$('segUp').setAttribute('aria-selected',up);$('segIn').setAttribute('aria-selected',!up);$('aGo').textContent=up?'Create account':'Log in';
+ $('aPass').autocomplete=up?'new-password':'current-password';$('aWarn').classList.toggle('hide',!up);$('aErr').classList.add('hide')}
+$('segUp').onclick=()=>seg(true);$('segIn').onclick=()=>seg(false);
+$('acctBtn').onclick=()=>{$('acctOut').classList.toggle('hide',!!tok);$('acctIn').classList.toggle('hide',!tok);$('aHello').textContent='Hi, '+uname;status();$('acctDlg').showModal()};
+$('aClose').onclick=()=>$('acctDlg').close();
+$('acctDlg').addEventListener('click',e=>{if(e.target===$('acctDlg'))$('acctDlg').close()});
+$('acctForm').addEventListener('submit',async e=>{e.preventDefault();const b=$('aGo'),u=$('aUser').value.trim().toLowerCase(),pw=$('aPass').value;
+ if(!/^[a-z0-9_]{3,20}$/.test(u))return aErr('Usernames are 3–20 letters, numbers or _');if(pw.length<6)return aErr('Passwords need at least 6 characters');
+ b.disabled=true;try{const r=await api(signup?'/signup':'/login',{method:'POST',body:JSON.stringify({username:u,password:pw})});
+  tok=r.token;uname=r.username;ls.set('cardex_token',tok);ls.set('cardex_user',uname);syncErr='';
+  const local=cars.length;for(const c of cars){c._dirty=1;if(idb)await tx('readwrite',s=>s.put(c))}
+  $('aPass').value='';$('acctDlg').close();toast(signup?`Welcome, ${uname}!`:`Logged in as ${uname}`);await sync();
+  if(local)toast(`${local} car${local>1?'s':''} from this phone added to your account`)}
+ catch(err){aErr(err&&err.error?err.error:'Couldn’t reach the server. Try again.')}finally{b.disabled=false}});
+function aErr(t){$('aErr').textContent=t;$('aErr').classList.remove('hide')}
+$('aOut').onclick=async()=>{const b=$('aOut');if(!b.dataset.arm&&(cars.some(c=>c._dirty)||delQ().length)){b.dataset.arm=1;b.textContent='Unsynced cars will be lost. Log out?';return}
+ delete b.dataset.arm;b.textContent='Log out';api('/logout',{method:'POST'}).catch(()=>{});tok=null;uname=null;['cardex_token','cardex_user','cardex_del'].forEach(k=>ls.set(k,null));
+ if(idb)await tx('readwrite',s=>s.clear());cars=[];renderCol();status();$('acctDlg').close();toast('Logged out. This phone’s copy was cleared.')};
 
 /* ---------- tabs ---------- */
 let tab='cam';
@@ -358,7 +444,7 @@ $('startCam').onclick=()=>startCam();
 function canvasFrom(src,w,h,max){const s=Math.min(1,max/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*s);c.height=Math.round(h*s);c.getContext('2d').drawImage(src,0,0,c.width,c.height);return c}
 async function useFrame(src,w,h){
  const big=canvasFrom(src,w,h,1024);lastBlob=await new Promise(r=>big.toBlob(r,'image/jpeg',.86));
- lastThumb=canvasFrom(src,w,h,360).toDataURL('image/jpeg',.7);
+ lastThumb=canvasFrom(src,w,h,320).toDataURL('image/jpeg',.65);
  $('shot').src=big.toDataURL('image/jpeg',.8);$('shot').classList.remove('hide');$('idle').classList.add('hide');$('live').classList.add('hide');
  if(!IN_CLAUDE){busy=true;$('vf').classList.add('busy');await loadDet();const ok=await carIn(big,big.width,big.height);busy=false;$('vf').classList.remove('busy');
   if(ok===false){clearShot();showMsg('No car spotted','Get the whole car in the frame and try again.');liveLoop();return}}
@@ -454,7 +540,8 @@ $('selDel').onclick=async()=>{const b=$('selDel');if(!sel.size)return;if(!b.data
 const SUGS=['Lambo','Ford Mustang','90s Japanese sports car','Cheap first car','Fastest electric car','Classic VW'];
 $('sugs').innerHTML=SUGS.map(s=>`<button type="button">${esc(s)}</button>`).join('');
 $('sugs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('sq').value=b.textContent;runSearch()});
-$('sform').addEventListener('submit',e=>{e.preventDefault();runSearch()});
+$('sform').addEventListener('submit',e=>{e.preventDefault();sMode==='players'?findPlayers():runSearch()});
+$('sSeg').classList.toggle('hide',IN_CLAUDE||!BASE);
 let sCtl=0;
 async function runSearch(){
  const q=$('sq').value.trim();if(!q)return;$('sq').blur();const me=++sCtl;
@@ -466,6 +553,31 @@ async function runSearch(){
  }catch(e){if(me!==sCtl)return;$('sGrid').innerHTML='';$('sErr').textContent=errCopy(e&&e.code);$('sErr').classList.remove('hide')}}
 function drawResults(){$('sGrid').innerHTML=results.map((c,i)=>card(c,i,false)).join('')}
 $('sGrid').addEventListener('click',e=>{const b=e.target.closest('.card');if(!b)return;const c=results[+b.dataset.i];if(c)openSheet(c,'search')});
+
+/* ---------- players + profiles ---------- */
+let sMode='cars',prof=[];
+function sSeg(m){sMode=m;$('segCars').setAttribute('aria-selected',m==='cars');$('segPlayers').setAttribute('aria-selected',m==='players');
+ $('sq').placeholder=m==='cars'?'Any car, even a rough idea':'Find a player by username';$('sugs').classList.toggle('hide',m!=='cars');
+ $('sGrid').classList.toggle('hide',m!=='cars');$('uList').classList.toggle('hide',m!=='players');$('sErr').classList.add('hide');$('sq').value='';if(m==='players')$('uList').innerHTML=''}
+$('segCars').onclick=()=>sSeg('cars');$('segPlayers').onclick=()=>sSeg('players');
+let uT=0,uN=0;
+$('sq').addEventListener('input',()=>{if(sMode!=='players')return;clearTimeout(uT);uT=setTimeout(findPlayers,250)});
+async function findPlayers(){
+ const q=$('sq').value.trim().toLowerCase().replace(/^@/,'');const me=++uN;
+ if(!/^[a-z0-9_]{1,20}$/.test(q)){$('uList').innerHTML=q?'<p class="note">Usernames use letters, numbers and _.</p>':'';return}
+ try{const {users=[]}=await api('/users?q='+encodeURIComponent(q));if(me!==uN)return;
+  $('uList').innerHTML=users.length?users.map(u=>`<button class="urow" data-u="${esc(u)}"><i>${esc(u[0])}</i>@${esc(u)}${u===uname?' <span class="note">(you)</span>':''}</button>`).join(''):'<p class="note">No players found.</p>'}
+ catch(_){if(me===uN)$('uList').innerHTML='<p class="err">Couldn’t reach the server. Try again.</p>'}}
+$('uList').addEventListener('click',e=>{const b=e.target.closest('.urow');if(b)openProfile(b.dataset.u)});
+async function openProfile(u){
+ $('sMain').classList.add('hide');$('sSeg').classList.add('hide');$('prof').classList.remove('hide');$('profName').textContent='@'+u;
+ $('pGrid').innerHTML=Array(4).fill('<div class="sk"></div>').join('');$('pEmpty').classList.add('hide');['pCount','pValue','pRare'].forEach(k=>$(k).textContent='…');scrollTo(0,0);
+ try{const r=await api('/u/'+encodeURIComponent(u));prof=(r.cars||[]).map(c=>({...norm(c),img:okImg(c.img)?c.img:'',imgL:okImg(c.imgL)?c.imgL:'',ts:c.ts})).sort(SORTS.rarity);
+  $('pGrid').innerHTML=prof.map((c,i)=>card(c,i,false)).join('');$('pEmpty').classList.toggle('hide',prof.length>0);
+  $('pCount').textContent=prof.length;$('pValue').textContent=short(prof.reduce((t,c)=>t+(c.value||0),0));$('pRare').textContent=prof[0]?prof[0].model||prof[0].make:'–'}
+ catch(e){$('pGrid').innerHTML=`<p class="err">${esc(e&&e.status===404?'No player with that name.':'Couldn’t load this profile. Try again.')}</p>`}}
+$('profBack').onclick=()=>{$('prof').classList.add('hide');$('sMain').classList.remove('hide');$('sSeg').classList.remove('hide')};
+$('pGrid').addEventListener('click',e=>{const b=e.target.closest('.card');if(!b)return;const c=prof[+b.dataset.i];if(c)openSheet(c,'search')});
 
 /* ---------- boot ---------- */
 renderCol();initStore();

@@ -5,6 +5,8 @@ Photograph real cars and collect them. Cardex identifies the make, model and yea
 - **Camera:** live viewfinder; toys, die-cast models and photos of screens are rejected.
 - **Collection:** paged grid with real car photos (from Wikipedia), filter, sort and multi-select delete.
 - **Search:** look up any car, even a vague description, and tap a result for specs and price.
+- **Accounts:** username and password only (no email). Your collection syncs to any phone, and other players can look up your profile. Personal photos stay private.
+- **Free car check:** a TensorFlow.js model on the phone rejects shots with no car before anything is sent to the AI.
 
 - **App:** a static web app (`index.html`) hosted on GitHub Pages. It installs to your home screen and your collection is saved on your phone.
 - **Scanning and search:** a small Cloudflare Worker (`worker/worker.js`) sends the photo to Claude. Your Anthropic API key stays in the Worker and never appears in the app.
@@ -24,9 +26,10 @@ Use the Cloudflare dashboard (free account):
 3. Under **Settings → Variables and Secrets**, add:
    - `ANTHROPIC_API_KEY` as a **Secret** with your key
    - `ALLOWED_ORIGIN` as **Text**: `https://duckkyinc.github.io`
-4. Copy the Worker's URL (like `https://cardex-scan.yourname.workers.dev`).
+4. Under **Storage & Databases → KV**, create a namespace called `CARDEX`. Then in your Worker go to **Settings → Bindings → Add → KV namespace**, set the variable name to `CARDEX` and pick that namespace.
+5. Copy the Worker's URL (like `https://cardex-scan.yourname.workers.dev`).
 
-Or with the command line: `cd worker && npx wrangler deploy && npx wrangler secret put ANTHROPIC_API_KEY`.
+Or with the command line: `cd worker && npx wrangler kv namespace create CARDEX` (paste the id into `wrangler.toml`), then `npx wrangler deploy && npx wrangler secret put ANTHROPIC_API_KEY`.
 
 ### 4. Connect the app
 Edit `config.js` and paste the Worker URL into `workerUrl`. Commit, and Pages will redeploy within a minute.
@@ -41,6 +44,6 @@ Open the site on your phone. On iPhone, use Safari: **Share → Add to Home Scre
 | `config.js` | Your Worker URL |
 | `manifest.webmanifest`, `icons/` | Home-screen icon and name |
 | `sw.js` | Lets the app open offline |
-| `worker/` | The scan proxy for Cloudflare |
+| `worker/` | The Cloudflare server: AI scans and search, accounts, collections, profiles |
 
 Prices are AI estimates, not quotes.
