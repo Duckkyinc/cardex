@@ -717,27 +717,43 @@ async function runSearch(){
  $('sErr').classList.add('hide');$('sGrid').innerHTML='<p class="sload" id="sLoad" style="grid-column:1/-1"><i></i><span>Looking up cars…</span></p>'+Array(6).fill('<div class="sk"></div>').join('');
  const steps=['Looking up cars…','Finding the closest matches…','Checking specs and prices…','Almost there…'];let si=0;clearInterval(runSearch.t);
  runSearch.t=setInterval(()=>{const el=$('sLoad');if(!el||me!==sCtl){clearInterval(runSearch.t);return}si=Math.min(si+1,steps.length-1);el.querySelector('span').textContent=steps[si]},3500);
- results=[];lastQ=q;let painted=false,photoT=0;
- const seen=new Set();
- const paint=()=>{if(me!==sCtl)return;clearInterval(runSearch.t);drawResults(true);clearTimeout(photoT);photoT=setTimeout(async()=>{await photos(results);if(me===sCtl)drawResults(true)},250)};
+ results=[];lastQ=q;
+ const seen=new Set(),feed=streamFeed(me);
  try{
-  await askStream({q},raw=>{if(me!==sCtl)return;const c=norm(raw);if(!(c.make||c.model))return;const k=carId(c);if(seen.has(k))return;seen.add(k);results.push(c);painted=true;paint()});
-  if(me!==sCtl)return;clearInterval(runSearch.t);
+  await askStream({q},raw=>{if(me!==sCtl)return;const c=norm(raw);if(!(c.make||c.model))return;const k=carId(c);if(seen.has(k))return;seen.add(k);feed.push(c)});
+  if(me!==sCtl)return;clearInterval(runSearch.t);await feed.done();
   if(!results.length){$('sGrid').innerHTML='<div class="empty" style="grid-column:1/-1">No cars found. Try different words.</div>';return}
-  drawResults();clearTimeout(photoT);await photos(results);if(me===sCtl)drawResults();
+  finishResults();
  }catch(e){if(me!==sCtl)return;clearInterval(runSearch.t);if(results.length){drawResults();return}$('sGrid').innerHTML='';$('sErr').textContent=errCopy(e&&e.code);$('sErr').classList.remove('hide')}}
+// Shows streamed cars in groups (no flicker): new cards are appended, existing ones are left alone,
+// and each group's photos are filled in place once found.
+function streamFeed(me,startEmpty=true){
+ let pending=[],timer=0,first=true;
+ const grid=$('sGrid');
+ const ensureSk=()=>{if(!grid.querySelector('.sk'))grid.insertAdjacentHTML('beforeend',Array(4).fill('<div class="sk"></div>').join(''))};
+ const flush=async()=>{clearTimeout(timer);timer=0;if(me!==sCtl||!pending.length)return;const batch=pending;pending=[];
+  if(first&&startEmpty){clearInterval(runSearch.t);grid.innerHTML='';first=false}
+  grid.querySelector('#sMore')?.remove();
+  const html=batch.map(c=>{results.push(c);return card(c,results.length-1,false,results.length<=4)}).join('');
+  const sk=grid.querySelector('.sk');sk?sk.insertAdjacentHTML('beforebegin',html):grid.insertAdjacentHTML('beforeend',html);ensureSk();
+  await photos(batch);if(me!==sCtl)return;
+  batch.forEach(c=>{if(!c.img)return;const i=results.indexOf(c),el=grid.querySelector(`.card[data-i="${i}"] .cv`);if(el)el.outerHTML=cover(c,false,i<4)})};
+ return{push(c){pending.push(c);if(pending.length>=4)flush();else if(!timer)timer=setTimeout(flush,900)},
+  async done(){await flush()}}}
+function finishResults(){const g=$('sGrid');g.querySelectorAll('.sk').forEach(x=>x.remove());g.querySelector('#sMore')?.remove();
+ if(results.length>=8)g.insertAdjacentHTML('beforeend',`<button class="btn g more" id="sMore" style="grid-column:1/-1">Show more</button>`)}
 function drawResults(loading){$('sGrid').innerHTML=results.map((c,i)=>card(c,i,false,i<4)).join('')+(loading?'<div class="sk"></div>':results.length>=8?`<button class="btn g more" id="sMore" style="grid-column:1/-1">Show more</button>`:'')}
 let lastQ='';
 const carId=c=>`${c.year} ${c.make} ${c.model}`.toLowerCase().replace(/\s+/g,' ').trim();
 function dedupe(list){const seen=new Set();return list.filter(c=>{const k=carId(c);if(seen.has(k))return false;seen.add(k);return true})}
 async function showMore(){
  const b=$('sMore');if(!b||b.disabled)return;b.disabled=true;b.textContent='Loading more…';const me=sCtl;
- try{const have=new Set(results.map(carId));const add=[];
-  await askStream({q:lastQ,exclude:results.map(c=>[c.year,c.make,c.model].join(' '))},raw=>{if(me!==sCtl)return;const c=norm(raw);const k=carId(c);if(!(c.make||c.model)||have.has(k))return;have.add(k);add.push(c);results.push(c);drawResults(true)});
-  if(me!==sCtl)return;
-  if(!add.length){drawResults();const m=$('sMore');if(m){m.disabled=true;m.textContent='That’s everything'}return}
-  drawResults();await photos(add);if(me===sCtl)drawResults();
- }catch(e){if($('sMore')){$('sMore').disabled=false;$('sMore').textContent='Show more'}toast(errCopy(e&&e.code))}}
+ try{const have=new Set(results.map(carId));let added=0;const before=results.length;const feed=streamFeed(me,false);
+  b.remove();$('sGrid').insertAdjacentHTML('beforeend',Array(4).fill('<div class="sk"></div>').join(''));
+  await askStream({q:lastQ,exclude:results.map(c=>[c.year,c.make,c.model].join(' '))},raw=>{if(me!==sCtl)return;const c=norm(raw);const k=carId(c);if(!(c.make||c.model)||have.has(k))return;have.add(k);added++;feed.push(c)});
+  if(me!==sCtl)return;await feed.done();finishResults();
+  if(!added){const m=$('sMore');if(m){m.disabled=true;m.textContent='That’s everything'}}
+ }catch(e){finishResults();toast(errCopy(e&&e.code))}}
 $('sGrid').addEventListener('click',e=>{if(e.target.closest('#sMore')){showMore();return}const b=e.target.closest('.card');if(!b)return;const c=results[+b.dataset.i];if(c)openSheet(c,'search')});
 
 /* ---------- players + profiles ---------- */
