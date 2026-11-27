@@ -192,7 +192,7 @@ export default {
     }
     const m = String(text || '').match(/\{[\s\S]*\}/);
     try { return reply(JSON.parse(m ? m[0] : text)); }
-    catch { return reply({ error: 'could not parse model reply' }, 502); }
+    catch { return reply({ error: 'could not parse model reply', detail: String(text || '').slice(0, 300) }, 502); }
   },
 };
 
