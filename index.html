@@ -27,6 +27,7 @@
 --common:#6b7280;--uncommon:#16803c;--rare:#0a6fc2;--epic:#7c3aed;--legendary:#f2b300;--mythic:#c8102e;--divine:#db2777;
 --common-bg:var(--common);--uncommon-bg:var(--uncommon);--rare-bg:var(--rare);--epic-bg:var(--epic);--legendary-bg:var(--legendary);--mythic-bg:var(--mythic);
 --divine-bg:linear-gradient(115deg,#f7c948,#ff6fae 35%,#a78bfa 65%,#38bdf8);
+--holo:linear-gradient(60deg,#f7c948,#ff6fae,#a78bfa,#38bdf8,#f7c948,#ff6fae,#a78bfa,#38bdf8,#f7c948);
 --common-ink:#fff;--uncommon-ink:#fff;--rare-ink:#fff;--epic-ink:#fff;--legendary-ink:#2b1d00;--mythic-ink:#fff;--divine-ink:#1b1530;
 --top:env(safe-area-inset-top,0px);--bot:env(safe-area-inset-bottom,0px)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -34,7 +35,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-stretch:125%;font-weight:850;line-height:1.05;margin:0;text-wrap:balance}
 button,input,select{font:inherit;font-size:16px;color:inherit}
-button{cursor:pointer;background:none;border:0;padding:0}
+button{cursor:pointer;background:none;border:0;padding:0;touch-action:manipulation}
 :focus-visible{outline:3px solid var(--acctxt);outline-offset:2px}
 .hide{display:none!important}
 .view{max-width:900px;margin:0 auto;padding:calc(14px + var(--top)) 16px calc(96px + var(--bot))}
@@ -70,10 +71,10 @@ button{cursor:pointer;background:none;border:0;padding:0}
 .btn[disabled]{opacity:.5}
 .field{min-height:48px;padding:0 14px;border-radius:14px;border:1.5px solid var(--line);background:var(--panel);width:100%}
 .cv{position:relative;aspect-ratio:4/3;overflow:hidden;background:light-dark(#eef0f3,#22262c)}
-.cv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .25s}.cv img.ld{opacity:1}
 .cv svg{position:absolute;inset:8% 4% 6%;width:92%;height:86%}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:12px}
-.card{position:relative;border:3px solid transparent;background:linear-gradient(var(--panel),var(--panel)) padding-box,var(--rb,var(--line)) border-box;border-radius:16px;overflow:hidden;text-align:left;display:flex;flex-direction:column}
+.card{content-visibility:auto;contain-intrinsic-size:auto 230px;touch-action:manipulation;position:relative;border:3px solid var(--rbc,var(--line));background:var(--panel);border-radius:16px;overflow:hidden;text-align:left;display:flex;flex-direction:column;-webkit-appearance:none;appearance:none}
 .card .bd{padding:9px 11px 11px;display:grid;gap:2px}
 .card h4{margin:0;font-size:15px;font-weight:750;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .card .mt{display:flex;justify-content:space-between;gap:6px;font-size:13px;color:var(--mute)}
@@ -115,7 +116,7 @@ dialog{border:0;padding:0;background:var(--panel);color:var(--ink);width:100%;ma
 @media(min-width:700px){dialog{border-radius:22px;margin:auto}}
 dialog::backdrop{background:#000a}
 .sh{padding:16px 18px calc(18px + var(--bot));display:grid;gap:14px}
-.sh .cv,.sh .myshot{border-radius:16px;border:3px solid transparent;background:linear-gradient(light-dark(#eef0f3,#22262c),light-dark(#eef0f3,#22262c)) padding-box,var(--rb,var(--line)) border-box}
+.sh .cv,.sh .myshot{border-radius:16px;border:3px solid var(--rbc,var(--line));background:light-dark(#eef0f3,#22262c);-webkit-appearance:none;appearance:none}
 .credit{position:absolute;right:8px;bottom:6px;font-size:11px;color:#fff;background:#0007;border-radius:6px;padding:1px 6px;z-index:2}
 .top{display:flex;justify-content:space-between;gap:10px;align-items:start}
 .top h3{font-size:24px}.yr{color:var(--mute);font-weight:600;margin-top:4px}
@@ -178,6 +179,14 @@ dialog.viewer::backdrop{background:#000}
 .viewer img{max-width:100%;max-height:100%;object-fit:contain;touch-action:pinch-zoom}
 .vclose{position:absolute;top:calc(12px + var(--top));right:12px;width:44px;height:44px;border-radius:50%;background:#ffffff26;color:#fff;font-size:18px}
 .vcap{position:absolute;left:0;right:0;bottom:calc(16px + var(--bot));text-align:center;color:#fffc;font-size:14px;padding:0 16px}
+/* Divine: animated holographic shimmer */
+.card.holo-b,.sh .holo-b{border-color:transparent;background:linear-gradient(var(--inner,var(--panel)),var(--inner,var(--panel))) padding-box,var(--holo) border-box;background-size:100% 100%,200% 100%;animation:holob 3s linear infinite}
+.sh .holo-b{--inner:light-dark(#eef0f3,#22262c)}
+.sh .myshot.holo-b{--inner:var(--vf)}
+.chip.holo-f,.dot.holo-f,.pin.holo .pin-in,.pin.holo::after{background:var(--holo);background-size:200% 100%;animation:holof 3s linear infinite}
+@keyframes holob{from{background-position:0 0,0% 0}to{background-position:0 0,100% 0}}
+@keyframes holof{from{background-position:0% 0}to{background-position:100% 0}}
+@media(prefers-reduced-motion:reduce){.holo-b,.holo-f,.pin.holo .pin-in,.pin.holo::after{animation:none}}
 .toast{position:fixed;left:50%;top:calc(12px + var(--top));transform:translateX(-50%);z-index:50;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:14px;font-weight:650;max-width:calc(100% - 32px);box-shadow:0 8px 30px #0004}
 </style>
 </head>
@@ -347,12 +356,16 @@ function art(c){const s=SH[c.body]||SH.sedan,p=/^#[0-9a-f]{6}$/i.test(c.paint||'
  return`<svg viewBox="0 18 320 108" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${shade(p,.28)}"/><stop offset=".55" stop-color="${p}"/><stop offset="1" stop-color="${shade(p,-.35)}"/></linearGradient></defs>
  <ellipse cx="162" cy="121" rx="150" ry="5" fill="#000" opacity=".22"/><path d="${s.b}" fill="url(#${id})" stroke="${shade(p,-.45)}" stroke-width="1.5"/><path d="${s.w}" fill="#1c2632" opacity=".92"/>
  <ellipse cx="${s.h[0]}" cy="${s.h[1]}" rx="7" ry="3.5" fill="#fff6c8"/><ellipse cx="${s.t[0]}" cy="${s.t[1]}" rx="4" ry="4" fill="#e0262b"/>${wh}</svg>`}
-function cover(c,big){const u=big?(c.imgL||c.img):c.img;return`<div class="cv" style="--rc:var(--${rarOf(c)})" data-b="${esc(c.body)}" data-p="${esc(c.paint)}">${okImg(u)?`<img src="${esc(u)}" alt="" loading="lazy" decoding="async">${big?'<span class="credit">Photo: Wikipedia</span>':''}`:art(c)}</div>`}
+function cover(c,big,eager){const u=c.img;return`<div class="cv" style="--rc:var(--${rarOf(c)})" data-b="${esc(c.body)}" data-p="${esc(c.paint)}">${okImg(u)?`<img src="${esc(u)}" alt="" width="480" height="360" ${eager?'fetchpriority="high"':'loading="lazy"'} decoding="async"${big&&okImg(c.imgL)?` data-hi="${esc(c.imgL)}"`:''}>${big?'<span class="credit">Photo: Wikipedia</span>':''}`:art(c)}</div>`}
 // A photo that fails to load swaps to the drawn art.
+// Fade images in as they arrive; on the detail page swap to the sharp version once it has downloaded.
+document.addEventListener('load',e=>{const im=e.target;if(im.tagName!=='IMG')return;im.classList.add('ld');
+ const hi=im.dataset.hi;if(hi){delete im.dataset.hi;const pre=new Image();pre.decoding='async';pre.onload=()=>{if(im.isConnected)im.src=hi};pre.src=hi}},true);
 document.addEventListener('error',e=>{const im=e.target;if(im.tagName!=='IMG'||!im.parentElement||!im.parentElement.classList.contains('cv'))return;const d=im.parentElement;d.innerHTML=art({body:d.dataset.b,paint:d.dataset.p})},true);
 
 /* ---------- car photos from Wikipedia (one batched request, small thumbnails, cached) ---------- */
-const imgCache=new Map();
+const imgCache=new Map((()=>{try{return JSON.parse(localStorage.getItem('cardex_img')||'[]')}catch(_){return[]}})());
+function saveImgCache(){try{localStorage.setItem('cardex_img',JSON.stringify([...imgCache].filter(e=>e[1]).slice(-400)))}catch(_){}}
 function timed(url,ms){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);return fetch(url,{signal:c.signal}).then(r=>r.json()).finally(()=>clearTimeout(t))}
 const WAPI='https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&prop=pageimages&piprop=thumbnail&pithumbsize=480&redirects=1';
 async function photos(list){
@@ -371,6 +384,7 @@ async function photos(list){
      const pg=Object.values(s.query?.pages||{})[0];if(pg?.thumbnail?.source)imgCache.set(t,pg.thumbnail.source)}catch(_){}}));
   }
  }catch(_){webImgs=false;return}
+ saveImgCache();
  list.forEach(c=>{if(!c.img){const u=imgCache.get(c.wiki);if(okImg(u)){c.img=u;c.imgL=u.replace(/\/\d+px-/,'/960px-')}}});
 }
 
@@ -458,9 +472,12 @@ $('aOut').onclick=async()=>{const b=$('aOut');if(!b.dataset.arm&&(cars.some(c=>c
 
 /* ---------- tabs ---------- */
 let tab='cam';
-function go(t){tab=t;['cam','col','map','search'].forEach(k=>$('v-'+k).classList.toggle('hide',k!==t));
+const scrollPos={};let camOffT=0;
+function go(t){if(t===tab){scrollTo({top:0,behavior:'smooth'});return}scrollPos[tab]=scrollY;tab=t;['cam','col','map','search'].forEach(k=>$('v-'+k).classList.toggle('hide',k!==t));
  document.querySelectorAll('nav.tabs button').forEach(b=>b.dataset.tab===t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
- if(t!=='col')setSelect(false);if(t==='cam'){autoCam();liveLoop()}else stopCam();if(t==='map')showMap();scrollTo(0,0)}
+ if(t!=='col'&&selecting)setSelect(false);
+ clearTimeout(camOffT);if(t==='cam'){if(stream){video.play().catch(()=>{});liveLoop()}else autoCam()}else{clearTimeout(liveT);$('live').classList.add('hide');camOffT=setTimeout(stopCam,30000)}
+ if(t==='map')requestAnimationFrame(showMap);scrollTo(0,scrollPos[t]||0)}
 document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>go(b.dataset.tab));
 
 /* ---------- on-phone car check (free, no API): TensorFlow.js + COCO-SSD ---------- */
@@ -491,7 +508,7 @@ const video=$('video');
 async function startCam(){
  if(stream)return true;if(noLive||!navigator.mediaDevices?.getUserMedia){noLive=true;return false}
  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1440}},audio:false});
-  video.srcObject=stream;await video.play();video.classList.remove('hide');$('idle').classList.add('hide');loadDet().then(liveLoop);return true}
+  video.srcObject=stream;await video.play();video.classList.remove('hide');$('idle').classList.add('hide');(W.requestIdleCallback||(f=>setTimeout(f,600)))(()=>loadDet().then(liveLoop));return true}
  catch(_){stream=null;noLive=true;$('startCam').classList.add('hide');$('idleTxt').textContent='Tap the shutter to take a photo of a real car';return false}}
 function stopCam(){clearTimeout(liveT);$('live').classList.add('hide');if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;video.classList.add('hide');if($('shot').classList.contains('hide'))$('idle').classList.remove('hide')}}
 async function autoCam(){try{const p=await navigator.permissions?.query({name:'camera'});if(p&&p.state==='granted')startCam()}catch(_){}}
@@ -542,7 +559,7 @@ function openSheet(c,mode){
   :cover(c,true).replace('class="cv"','class="cv" id="hHero"');
  if(shot)$('hHero').onclick=()=>{$('vImg').src=c.photo;$('vCap').textContent=nameOf(c)+(when?' · caught '+when:'')+(c.loc?' · pinned on your map':'');$('viewer').showModal()};
  $('hName').textContent=nameOf(c);$('hYear').textContent=[c.year,c.trim].filter(Boolean).join(' · ');
- const r=rarOf(c);$('hHero').style.setProperty('--rb',`var(--${r}-bg)`);$('hTier').textContent=tierNote(r);$('hRare').textContent=r;$('hRare').style.background=`var(--${r}-bg)`;$('hRare').style.color=`var(--${r}-ink)`;
+ const r=rarOf(c);$('hHero').style.setProperty('--rbc',`var(--${r})`);$('hHero').classList.toggle('holo-b',r==='divine');$('hRare').classList.toggle('holo-f',r==='divine');$('hTier').textContent=tierNote(r);$('hRare').textContent=r;$('hRare').style.background=r==='divine'?'':`var(--${r}-bg)`;$('hRare').style.color=`var(--${r}-ink)`;
  $('hVal').textContent=money(c.value);$('hMsrp').textContent=money(c.msrpNew);$('hSpec').innerHTML=specRows(c);
  $('hFact').textContent=c.fact||'';$('hFact').classList.toggle('hide',!c.fact);
  const mine=false;$('hMine').classList.toggle('hide',true);
@@ -571,8 +588,8 @@ $('fix').addEventListener('submit',e=>{e.preventDefault();const h=$('fixIn').val
 /* ---------- collection: paged grid, multi-select delete ---------- */
 const SORTS={new:(a,b)=>(b.ts||0)-(a.ts||0),value:(a,b)=>(b.value||0)-(a.value||0),rarity:(a,b)=>RANK[rarOf(b)]-RANK[rarOf(a)]||(b.value||0)-(a.value||0),
  year:(a,b)=>(parseInt(b.year)||0)-(parseInt(a.year)||0),name:(a,b)=>nameOf(a).localeCompare(nameOf(b))};
-function card(c,i,selMode){const r=rarOf(c);return`<button class="card${selMode&&sel.has(c.id)?' on':''}" data-i="${i}" style="--rb:var(--${r}-bg)">${selMode?'<span class="tick">✓</span>':''}${cover(c)}
- <div class="bd"><h4>${esc(nameOf(c))}</h4><div class="mt"><span><i class="dot" style="background:var(--${r}-bg)"></i>${esc(c.year)}</span><b>${esc(short(c.value))}</b></div></div></button>`}
+function card(c,i,selMode,eager){const r=rarOf(c);return`<button class="card${selMode&&sel.has(c.id)?' on':''}${r==='divine'?' holo-b':''}" data-i="${i}" style="--rbc:var(--${r})">${selMode?'<span class="tick">✓</span>':''}${cover(c,false,eager)}
+ <div class="bd"><h4>${esc(nameOf(c))}</h4><div class="mt"><span><i class="dot${r==='divine'?' holo-f':''}"${r==='divine'?'':` style="background:var(--${r}-bg)"`}></i>${esc(c.year)}</span><b>${esc(short(c.value))}</b></div></div></button>`}
 let view=[];
 function renderCol(){
  if(typeof drawPins==='function'&&tab==='map')drawPins();
@@ -580,7 +597,7 @@ function renderCol(){
  view=cars.filter(c=>!q||`${nameOf(c)} ${c.year} ${c.trim} ${c.color}`.toLowerCase().includes(q)).sort(SORTS[$('sort').value]);
  const pages=Math.max(1,Math.ceil(view.length/PAGE));page=Math.min(page,pages-1);
  const slice=view.slice(page*PAGE,page*PAGE+PAGE);
- $('grid').innerHTML=slice.map((c,i)=>card(c,page*PAGE+i,selecting)).join('');
+ $('grid').innerHTML=slice.map((c,i)=>card(c,page*PAGE+i,selecting,i<4)).join('');
  $('empty').classList.toggle('hide',view.length>0);$('empty').textContent=cars.length?'No cars match that filter.':'No cars yet. Head to the camera and catch your first one.';
  $('pager').classList.toggle('hide',pages<2);$('pg').textContent=`Page ${page+1} of ${pages}`;$('prev').disabled=page===0;$('next').disabled=page>=pages-1;
  $('sCount').textContent=cars.length;$('camCount').textContent=cars.length?cars.length+' caught':'';
@@ -615,7 +632,7 @@ async function runSearch(){
   if(!results.length){$('sGrid').innerHTML='<div class="empty" style="grid-column:1/-1">No cars found. Try different words.</div>';return}
   drawResults();await photos(results);if(me===sCtl)drawResults();
  }catch(e){if(me!==sCtl)return;$('sGrid').innerHTML='';$('sErr').textContent=errCopy(e&&e.code);$('sErr').classList.remove('hide')}}
-function drawResults(){$('sGrid').innerHTML=results.map((c,i)=>card(c,i,false)).join('')}
+function drawResults(){$('sGrid').innerHTML=results.map((c,i)=>card(c,i,false,i<4)).join('')}
 $('sGrid').addEventListener('click',e=>{const b=e.target.closest('.card');if(!b)return;const c=results[+b.dataset.i];if(c)openSheet(c,'search')});
 
 /* ---------- players + profiles ---------- */
@@ -637,7 +654,7 @@ async function openProfile(u){
  $('sMain').classList.add('hide');$('sSeg').classList.add('hide');$('prof').classList.remove('hide');$('profName').textContent='@'+u;
  $('pGrid').innerHTML=Array(4).fill('<div class="sk"></div>').join('');$('pEmpty').classList.add('hide');['pCount','pValue','pRare'].forEach(k=>$(k).textContent='…');scrollTo(0,0);
  try{const r=await api('/u/'+encodeURIComponent(u));prof=(r.cars||[]).map(c=>({...norm(c),img:okImg(c.img)?c.img:'',imgL:okImg(c.imgL)?c.imgL:'',ts:c.ts})).sort(SORTS.rarity);
-  $('pGrid').innerHTML=prof.map((c,i)=>card(c,i,false)).join('');$('pEmpty').classList.toggle('hide',prof.length>0);
+  $('pGrid').innerHTML=prof.map((c,i)=>card(c,i,false,i<4)).join('');$('pEmpty').classList.toggle('hide',prof.length>0);
   $('pCount').textContent=prof.length;$('pValue').textContent=short(prof.reduce((t,c)=>t+(c.value||0),0));$('pRare').textContent=prof[0]?prof[0].model||prof[0].make:'–'}
  catch(e){$('pGrid').innerHTML=`<p class="err">${esc(e&&e.status===404?'No player with that name.':'Couldn’t load this profile. Try again.')}</p>`}}
 $('profBack').onclick=()=>{$('prof').classList.add('hide');$('sMain').classList.remove('hide');$('sSeg').classList.remove('hide')};
@@ -687,7 +704,7 @@ function drawPins(){
  const css=getComputedStyle(document.documentElement);
  pinned.forEach(c=>{const r=rarOf(c),col=css.getPropertyValue('--'+r).trim()||'#8a8f98';
   const face=okImg(c.img)?`<img src="${esc(c.img)}" alt="">`:art(c);
-  const icon=L.divIcon({className:'',html:`<div class="pin" style="--rc:${esc(col)};--rb:var(--${r}-bg)"><div class="pin-in"><div>${face}</div></div></div>`,iconSize:[46,56],iconAnchor:[23,54],popupAnchor:[0,-50]});
+  const icon=L.divIcon({className:'',html:`<div class="pin${r==='divine'?' holo':''}" style="--rc:${esc(col)};--rb:var(--${r}-bg)"><div class="pin-in"><div>${face}</div></div></div>`,iconSize:[46,56],iconAnchor:[23,54],popupAnchor:[0,-50]});
   const box=document.createElement('div');box.className='pop-car';box.innerHTML=cover(c);
   const b=document.createElement('b');b.textContent=nameOf(c);const y=document.createElement('span');y.textContent=[c.year,r[0].toUpperCase()+r.slice(1),short(c.value)].filter(Boolean).join(' · ');
   const btn=document.createElement('button');btn.className='pop-btn';btn.textContent='View car';btn.onclick=()=>{map.closePopup();openSheet(c,'col')};box.append(b,y,btn);
