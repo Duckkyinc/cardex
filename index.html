@@ -207,6 +207,10 @@ dialog.viewer::backdrop{background:#000}
 .steps li{display:flex;gap:12px;align-items:flex-start;font-size:15px}
 .steps .n{flex:none;width:28px;height:28px;border-radius:50%;background:var(--acc);color:var(--accink);display:grid;place-items:center;font-weight:800;font-size:14px}
 .steps svg{width:18px;height:18px;vertical-align:-3px;color:var(--acctxt)}
+.pconly{max-width:520px;margin:0 auto;padding-top:8px}
+.qr{width:220px;height:220px;background:#fff;border-radius:18px;padding:14px;display:grid;place-items:center}
+.qr svg,.qr img{width:100%;height:100%}
+.plink{font-weight:700;margin:12px 0 0;word-break:break-all;color:var(--acctxt)}
 .toast{position:fixed;left:50%;top:calc(12px + var(--top));transform:translateX(-50%);z-index:50;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:14px;font-weight:650;max-width:calc(100% - 32px);box-shadow:0 8px 30px #0004}
 </style>
 </head>
@@ -214,6 +218,15 @@ dialog.viewer::backdrop{background:#000}
 
 <!-- CAMERA -->
 <section class="view" id="v-cam">
+  <div class="pconly hide" id="pcOnly">
+    <h1 style="font-size:28px;margin-bottom:6px">Catch cars on your phone</h1>
+    <p class="note" style="font-size:15px;margin:0 0 18px">The camera only works in the Cardex phone app, so every catch is a real car you saw in person. Scan this with your phone, or open the link there.</p>
+    <div class="qr" id="pcQr" aria-label="QR code for Cardex"></div>
+    <p class="plink" id="pcLink"></p>
+    <p class="note" style="margin:18px 0 0">On this computer you can still browse your collection, look up cars, see your map and find other players.</p>
+    <div class="acts" style="margin-top:14px;max-width:420px"><button class="btn g" data-go="col">My collection</button><button class="btn y" data-go="search">Search cars</button></div>
+  </div>
+  <div id="camUi">
   <div class="vh"><h1>Cardex</h1><span class="note" id="camCount"></span></div>
   <div class="inst hide" id="inst"><img src="icons/icon-192.png" alt="" width="44" height="44"><span><b>Get the Cardex app</b><small>Add it to your home screen</small></span><button class="btn y" id="instGo">Install</button><button class="x" id="instX" aria-label="Not now">✕</button></div>
   <div class="vf" id="vf">
@@ -233,6 +246,7 @@ dialog.viewer::backdrop{background:#000}
   <label class="loctog hide" id="locTog"><span><b>Save catch location</b><small id="locSub">Pins your catches on your private map</small></span><input type="checkbox" id="locOn" role="switch"><i></i></label>
   <p class="hint">Only real, full-size cars count. Toys and photos of screens get rejected.</p>
   <input type="file" id="camIn" accept="image/*" capture="environment" class="hide">
+  </div>
 </section>
 
 <!-- COLLECTION -->
@@ -584,9 +598,23 @@ async function liveLoop(){
   if(ok!==null){L.textContent=ok?'Car in view':'Looking for a car…';L.classList.toggle('ok',ok);L.classList.remove('hide')}}
  liveT=setTimeout(liveLoop,900)}
 
+/* ---------- phones only: catching works in the phone app, not on computers ---------- */
+const isPhone=(()=>{const ua=navigator.userAgent;
+ if(navigator.userAgentData&&typeof navigator.userAgentData.mobile==='boolean'&&navigator.userAgentData.mobile)return true;
+ if(/Android|iPhone|iPod|Mobile|Windows Phone/i.test(ua))return true;
+ if(/iPad/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))return true; // iPads count as phones here
+ return false})();
+if(!isPhone){
+ $('camUi').classList.add('hide');$('pcOnly').classList.remove('hide');$('locTog')?.classList.add('hide');
+ const url=location.href.split('#')[0];$('pcLink').textContent=url.replace(/^https?:\/\//,'').replace(/index\.html$/,'');
+ document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
+ loadScript('https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js').then(()=>{const q=W.qrcode(0,'M');q.addData(url);q.make();$('pcQr').innerHTML=q.createSvgTag({cellSize:6,margin:0,scalable:true})}).catch(()=>$('pcQr').classList.add('hide'));
+}
+
 /* ---------- camera ---------- */
 const video=$('video');
 async function startCam(){
+ if(!isPhone)return false;
  if(stream)return true;if(noLive||!navigator.mediaDevices?.getUserMedia){noLive=true;return false}
  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1440}},audio:false});
   video.srcObject=stream;await video.play();video.classList.remove('hide');$('idle').classList.add('hide');(W.requestIdleCallback||(f=>setTimeout(f,600)))(()=>loadDet().then(liveLoop));return true}
@@ -595,7 +623,7 @@ async function startCam(){
   else{$('idleTxt').textContent='Cardex needs your camera. Allow camera access in your browser settings, then try again.';$('startCam').textContent='Try again'}
   return false}}
 function stopCam(){clearTimeout(liveT);$('live').classList.add('hide');if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;video.classList.add('hide');if($('shot').classList.contains('hide'))$('idle').classList.remove('hide')}}
-async function autoCam(){try{const p=await navigator.permissions?.query({name:'camera'});if(p&&p.state==='granted')startCam()}catch(_){}}
+async function autoCam(){if(!isPhone)return;try{const p=await navigator.permissions?.query({name:'camera'});if(p&&p.state==='granted')startCam()}catch(_){}}
 $('startCam').onclick=()=>{noLive=false;startCam()};
 function canvasFrom(src,w,h,max){const s=Math.min(1,max/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*s);c.height=Math.round(h*s);c.getContext('2d').drawImage(src,0,0,c.width,c.height);return c}
 async function useFrame(src,w,h){
@@ -607,6 +635,7 @@ async function useFrame(src,w,h){
   if(ok===false){clearShot();showMsg('No car spotted','Get the whole car in the frame and try again.');liveLoop();return}}
  scan('')}
 $('shutter').onclick=async()=>{
+ if(!isPhone)return;
  if(busy)return;$('msg').classList.add('hide');
  if(stream&&video.videoWidth){useFrame(video,video.videoWidth,video.videoHeight);return}
  if(!noLive&&await startCam())return;
