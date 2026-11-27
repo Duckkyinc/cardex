@@ -236,8 +236,8 @@ dialog.viewer::backdrop{background:#000}
     <img class="shot hide" id="shot" alt="">
     <div class="idle" id="idle">
       <svg id="idleCar" viewBox="10 20 304 108" fill="none" aria-hidden="true"></svg>
-      <p id="idleTxt">Tap the shutter to snap a real car</p>
-      <button class="pill hide" id="startCam">Turn on camera</button>
+      <p id="idleTxt">Point at a real car and tap the shutter</p>
+      <button class="pill" id="startCam">Turn on camera</button>
     </div>
     <div class="sweep"></div>
     <div class="live hide" id="live"></div>
@@ -625,7 +625,6 @@ if(!isPhone){
 /* ---------- camera ---------- */
 const video=$('video');
 async function startCam(){
- return false; // Cardex takes single photos with the phone's camera instead of streaming video
  if(!isPhone)return false;
  if(stream)return true;if(noLive||!navigator.mediaDevices?.getUserMedia){noLive=true;return false}
  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1440}},audio:false});
@@ -635,7 +634,7 @@ async function startCam(){
   else{$('idleTxt').textContent='Cardex needs your camera. Allow camera access in your browser settings, then try again.';$('startCam').textContent='Try again'}
   return false}}
 function stopCam(){clearTimeout(liveT);$('live').classList.add('hide');if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;video.classList.add('hide');if($('shot').classList.contains('hide'))$('idle').classList.remove('hide')}}
-async function autoCam(){return;if(!isPhone)return;try{const p=await navigator.permissions?.query({name:'camera'});if(p&&p.state==='granted')startCam()}catch(_){}}
+async function autoCam(){if(!isPhone)return;try{const p=await navigator.permissions?.query({name:'camera'});if(p&&p.state==='granted')startCam()}catch(_){}}
 $('startCam').onclick=()=>{noLive=false;startCam()};
 function canvasFrom(src,w,h,max){const s=Math.min(1,max/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*s);c.height=Math.round(h*s);c.getContext('2d').drawImage(src,0,0,c.width,c.height);return c}
 async function useFrame(src,w,h){
@@ -648,7 +647,6 @@ async function useFrame(src,w,h){
  scan('')}
 $('shutter').onclick=async()=>{
  if(!isPhone)return;
- if(busy)return;$('msg').classList.add('hide');$('camIn').click();return;
  if(busy)return;$('msg').classList.add('hide');
  if(stream&&video.videoWidth){useFrame(video,video.videoWidth,video.videoHeight);return}
  if(!noLive&&await startCam())return;
