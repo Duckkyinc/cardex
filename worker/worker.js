@@ -207,7 +207,7 @@ async function handle(request, env, ctx) {
       const b = await readJson();
       const q = String(b?.query || '').trim().slice(0, 80);
       if (!q) return reply({ matched: false });
-      try { return reply(await dbSearch(q, ctx)); }
+      try { return reply(await dbSearch(q, ctx, env)); }
       catch (e) { return reply({ matched: false, error: String(e && e.message || e).slice(0, 200) }); }
     }
 
@@ -448,17 +448,73 @@ async function allMakes(ctx) {
   lists.forEach(l => (l.Results || []).forEach(m => { if (m.MakeName && !JUNK.test(m.MakeName)) names.add(m.MakeName.trim()); }));
   return [...names];
 }
-async function dbSearch(query, ctx) {
+// Models the government database lacks (mostly pre-1981 classics and rare exotics): [model, from, to, body].
+const CLASSICS = {
+  lamborghini: [['Countach',1974,1990],['Miura',1966,1973],['Espada',1968,1978],['Jalpa',1981,1988],['Urraco',1972,1979],['Islero',1968,1969],['Jarama',1970,1976],['Silhouette',1976,1979],['350 GT',1964,1966],['400 GT',1966,1968],['LM002',1986,1993,'suv'],['Reventón',2007,2009],['Sesto Elemento',2010,2011],['Veneno',2013,2014],['Centenario',2016,2017],['Sián',2020,2022],['Countach LPI 800-4',2022,2022]],
+  porsche: [['356',1948,1965],['912',1965,1976],['914',1969,1976],['959',1986,1993],['Carrera GT',2004,2007],['550 Spyder',1953,1956],['904',1963,1965],['911 GT1',1996,1998]],
+  ferrari: [['250 GTO',1962,1964],['250 GT',1954,1964],['275 GTB',1964,1968],['330',1963,1968],['365 GTB/4 Daytona',1968,1973],['Dino 246',1969,1974],['308 GT4',1973,1980],['400',1976,1985],['512 BB',1976,1984],['288 GTO',1984,1987],['F50',1995,1997],['LaFerrari Aperta',2016,2018],['SF90 XX',2024,2025]],
+  ford: [['Mustang (classic)',1964,1973],['Model T',1908,1927],['Model A',1927,1931],['Deluxe',1940,1948],['Thunderbird (classic)',1955,1966],['Fairlane',1955,1970],['Galaxie',1959,1974],['Falcon',1960,1970],['Torino',1968,1976],['Maverick (classic)',1970,1977],['Pinto',1971,1980],['Granada',1975,1982],['LTD',1965,1986],['Ranchero',1957,1979,'truck'],['GT40',1964,1969],['Model 18',1932,1932],['Country Squire',1950,1991]],
+  chevrolet: [['Bel Air',1950,1981],['Chevelle',1964,1977],['Nova',1962,1988],['Impala (classic)',1958,1985],['Corvair',1960,1969],['El Camino',1959,1987,'truck'],['Monte Carlo',1970,2007],['Camaro (classic)',1967,1981],['Corvette C1',1953,1962],['Corvette C2',1963,1967],['Corvette C3',1968,1982],['Vega',1971,1977],['Fleetline',1941,1952],['3100',1947,1955,'truck'],['C10',1960,1987,'truck'],['Blazer (classic)',1969,1994,'suv'],['Biscayne',1958,1972],['Caprice',1965,1996]],
+  dodge: [['Charger (classic)',1966,1978],['Challenger (classic)',1970,1974],['Coronet',1949,1976],['Dart',1960,1976],['Super Bee',1968,1971],['Polara',1960,1973],['Monaco',1965,1978],['Power Wagon',1945,1980,'truck'],['Demon',1971,1972]],
+  plymouth: [['Barracuda',1964,1974],['Road Runner',1968,1980],['GTX',1967,1971],['Fury',1956,1978],['Belvedere',1951,1970],['Superbird',1970,1970],['Duster',1970,1976],['Valiant',1960,1976],['Satellite',1965,1974]],
+  pontiac: [['GTO',1964,1974],['Firebird (classic)',1967,1981],['Bonneville',1957,2005],['Catalina',1950,1981],['LeMans',1961,1981],['Tempest',1960,1970],['Chieftain',1949,1958]],
+  oldsmobile: [['442',1964,1980],['Cutlass (classic)',1961,1980],['Toronado',1966,1992],['Rocket 88',1949,1958],['Delta 88',1965,1999],['Starfire',1954,1980]],
+  buick: [['Riviera',1963,1999],['Skylark',1953,1998],['Wildcat',1963,1970],['GSX',1970,1972],['Electra',1959,1990],['Roadmaster',1936,1996],['Grand National',1982,1987]],
+  cadillac: [['Eldorado',1952,2002],['DeVille',1949,2005],['Fleetwood',1935,1996],['Series 62',1940,1964],['Seville',1975,2004],['Allanté',1987,1993]],
+  mercury: [['Cougar',1967,2002],['Montego',1968,1976],['Comet',1960,1977],['Monterey',1950,1974],['Eight',1939,1951]],
+  amc: [['AMX',1968,1970],['Javelin',1968,1974],['Gremlin',1970,1978],['Pacer',1975,1980],['Rebel',1967,1970],['Hornet',1970,1977],['Eagle',1980,1988]],
+  shelby: [['Cobra',1962,1967],['GT350',1965,1970],['GT500',1967,1970],['Daytona Coupe',1964,1965]],
+  jeep: [['CJ-5',1954,1983,'suv'],['CJ-7',1976,1986,'suv'],['Willys MB',1941,1945,'suv'],['Wagoneer (classic)',1963,1991,'suv'],['Jeepster',1948,1973,'suv'],['Gladiator (classic)',1962,1988,'truck']],
+  toyota: [['2000GT',1967,1970],['Land Cruiser FJ40',1960,1984,'suv'],['Corona',1957,2001],['Crown (classic)',1955,1990],['Hilux',1968,1984,'truck'],['AE86 Corolla',1983,1987],['Supra MK4',1993,2002],['Century',1967,2025]],
+  nissan: [['Skyline GT-R',1969,2002],['Silvia',1964,2002],['Fairlady Z',1969,1978],['300ZX',1984,2000],['240SX',1989,1998],['Patrol',1951,2025,'suv'],['Figaro',1991,1991],['Stagea',1996,2007]],
+  datsun: [['240Z',1969,1973],['260Z',1974,1974],['280Z',1975,1978],['510',1968,1973],['620',1972,1979,'truck'],['Fairlady',1959,1970],['280ZX',1978,1983]],
+  honda: [['NSX',1990,2005],['S600',1964,1966],['S800',1966,1970],['CRX',1983,1991],['Integra',1985,2006],['Beat',1991,1996],['N600',1967,1972]],
+  mazda: [['Cosmo',1967,1995],['RX-2',1970,1978],['RX-3',1971,1978],['RX-7',1978,2002],['RX-8',2003,2012],['Miata (classic)',1989,2005]],
+  mitsubishi: [['Lancer Evolution',1992,2016],['3000GT',1990,2000],['Starion',1982,1989],['Pajero',1982,2021,'suv']],
+  subaru: [['360',1958,1971],['BRAT',1978,1994,'truck'],['SVX',1991,1997],['Impreza 22B',1998,1998]],
+  volkswagen: [['Beetle (classic)',1938,2003],['Type 2 Bus',1950,2013,'suv'],['Karmann Ghia',1955,1974],['Thing',1969,1983],['Scirocco',1974,2017],['Corrado',1988,1995]],
+  'mercedes-benz': [['300SL Gullwing',1954,1963],['190SL',1955,1963],['Pagoda SL',1963,1971],['W123',1976,1986],['600 Grosser',1963,1981],['SLR McLaren',2003,2010],['CLK GTR',1998,1999],['190E',1982,1993]],
+  bmw: [['2002',1968,1976],['507',1956,1959],['3.0 CSL',1971,1975],['M1',1978,1981],['Isetta',1955,1962],['E30 M3',1986,1991],['E9 3.0 CS',1968,1975]],
+  'aston martin': [['DB4',1958,1963],['DB5',1963,1965],['DB6',1965,1971],['V8 Vantage (classic)',1977,1989],['DBS (classic)',1967,1972],['Lagonda',1976,1990],['One-77',2009,2012],['Valkyrie',2021,2024]],
+  jaguar: [['E-Type',1961,1975],['XK120',1948,1954],['XK140',1954,1957],['XK150',1957,1961],['XJ220',1992,1994],['XJS',1975,1996],['Mark 2',1959,1967],['D-Type',1954,1957]],
+  'alfa romeo': [['Spider (classic)',1966,1993],['GTV',1974,2005],['Giulia (classic)',1962,1978],['Montreal',1970,1977],['33 Stradale',1967,1969],['8C Competizione',2007,2010]],
+  maserati: [['Ghibli (classic)',1967,1973],['Bora',1971,1978],['Merak',1972,1983],['Khamsin',1974,1982],['MC12',2004,2005],['3200 GT',1998,2002]],
+  lotus: [['Esprit',1976,2004],['Elan',1962,1995],['Europa',1966,1975],['Seven',1957,1972],['Elise',1996,2021],['Exige',2000,2021],['Evora',2009,2021]],
+  mclaren: [['F1',1992,1998],['P1',2013,2015],['Senna',2018,2019],['Speedtail',2020,2020],['MP4-12C',2011,2014],['Elva',2020,2021]],
+  bugatti: [['Type 35',1924,1930],['Type 57',1934,1940],['EB110',1991,1995],['Veyron',2005,2015],['Chiron',2016,2024],['Divo',2019,2020],['Tourbillon',2026,2026]],
+  'rolls-royce': [['Silver Ghost',1907,1926],['Phantom (classic)',1925,1991],['Silver Cloud',1955,1966],['Silver Shadow',1965,1980],['Corniche',1971,1995]],
+  bentley: [['Continental R',1952,1955],['S1',1955,1959],['Turbo R',1985,1997],['Arnage',1998,2009],['Azure',1995,2009]],
+  tesla: [['Roadster (2008)',2008,2012]],
+  'land rover': [['Series I',1948,1958,'suv'],['Series II',1958,1971,'suv'],['Series III',1971,1985,'suv'],['Defender (classic)',1983,2016,'suv']],
+  delorean: [['DMC-12',1981,1983]],
+  'de tomaso': [['Pantera',1971,1992],['Mangusta',1967,1971]],
+};
+
+// Heavy and medium-duty truck codes (L8000, LT9513, FT900...) are not cars people collect.
+const HEAVY = n => { const m = /^[A-Z]{1,4}-?(\d{3,4})[A-Z]?$/.exec(n); return !!m && (m[1].length === 4 ? +m[1] >= 4000 : +m[1] >= 700); };
+// Anything else the database lacks for this brand, filled in once by the free AI and kept for 30 days.
+async function aiExtras(env, make, have) {
+  const prompt = `List production road car models by ${make} (any era, including classics and limited editions) that are NOT in this list: ${have.slice(0, 250).join(', ')}.
+Only real cars that were sold to the public. No concepts, race-only cars or trims of models already listed. Up to 40.
+Reply with JSON only: {"models":[{"model":"name","from":year,"to":year,"body":"car|suv|truck"}]}`;
+  const text = await askChain(env, prompt, null, true);
+  const j = tryParse((/\{[\s\S]*\}/.exec(text) || [text])[0]);
+  const now = new Date().getFullYear() + 1;
+  return (j && Array.isArray(j.models) ? j.models : []).map(m => ({ model: String(m.model || '').trim().slice(0, 40), from: +m.from || 0, to: +m.to || 0, body: m.body }))
+    .filter(m => m.model && !/concept|prototype|race|\bgt3\b|\bcup\b/i.test(m.model) && m.from >= 1885 && m.from <= now && (!m.to || (m.to >= m.from && m.to <= now)));
+}
+async function dbSearch(query, ctx, env) {
   let q = norm(query);
   for (const [k, v] of Object.entries(NICK)) if (q === k || q.startsWith(k + ' ')) { q = v + q.slice(k.length); break; }
-  const makes = await allMakes(ctx);
+  const makes = [...new Set([...(await allMakes(ctx)), ...Object.keys(CLASSICS).map(titleCase)])];
   // longest make name that the query starts with ("land rover defender" -> Land Rover)
   let make = null;
   for (const m of makes) { const n = norm(m); if ((q === n || q.startsWith(n + ' ')) && (!make || n.length > norm(make).length)) make = m; }
   if (!make) return { matched: false };
   const rest = q.slice(norm(make).length).trim();
+  const key = norm(make), now = new Date().getFullYear() + 1;
 
-  const cacheKey = new Request('https://cardex-cache.local/vpic-make/v2/' + encodeURIComponent(norm(make)));
+  const cacheKey = new Request('https://cardex-cache.local/vpic-make/v4/' + encodeURIComponent(key));
   let models;
   const hit = await caches.default.match(cacheKey);
   if (hit) models = await hit.json();
@@ -468,29 +524,42 @@ async function dbSearch(query, ctx) {
       cachedJson(base + '/vehicletype/' + encodeURIComponent(t) + '?format=json', ctx).catch(() => ({ Results: [] }))));
     const byName = new Map();
     const add = (list, body) => (list.Results || []).forEach(r => {
-      const name = String(r.Model_Name || '').trim();
-      if (!name || JUNK.test(name) || GENERIC.test(name)) return;
-      if (!byName.has(name)) byName.set(name, { make: titleCase(make), model: name, body, years: [] });
+      const name = String(r.Model_Name || '').replace(/\s+/g, ' ').trim();
+      if (!name || JUNK.test(name) || GENERIC.test(name) || /super duty$/i.test(name)) return;
+      if (HEAVY(name)) return;
+      const k = norm(name);
+      if (!byName.has(k)) byName.set(k, { make: titleCase(make), model: name, body, years: [] });
     });
     add(cars, ''); add(mpvs, 'suv'); add(trucks, 'truck');
     // Which years each model was sold: sample every other year (stays within the free plan's request limit).
-    const now = new Date().getFullYear() + 1, years = [];
+    const years = [];
     for (let y = now; y >= 1981; y -= 2) years.push(y);
     if (!years.includes(1981)) years.push(1981);
     const perYear = await Promise.all(years.map(y => cachedJson(base + '/modelyear/' + y + '?format=json', ctx).then(j => [y, j]).catch(() => [y, { Results: [] }])));
-    for (const [y, j] of perYear) for (const r of (j.Results || [])) { const m = byName.get(String(r.Model_Name || '').trim()); if (m) m.years.push(y); }
+    for (const [y, j] of perYear) for (const r of (j.Results || [])) { const m = byName.get(norm(String(r.Model_Name || ''))); if (m) m.years.push(y); }
     models = [...byName.values()].filter(m => m.years.length).map(m => {
       const from = Math.min(...m.years), to = Math.max(...m.years);
       return { make: m.make, model: m.model, body: m.body, yearFrom: from === 1981 ? 1981 : from - 1, yearTo: Math.min(to, now) };
     });
-    models.sort((a, b) => b.yearTo - a.yearTo || (b.yearTo - b.yearFrom) - (a.yearTo - a.yearFrom) || a.model.localeCompare(b.model));
     ctx.waitUntil(caches.default.put(cacheKey, new Response(JSON.stringify(models), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=2592000' } })));
   }
+  models = models.slice();
+  const seen = new Set(models.map(m => norm(m.model)));
+  const push = (model, from, to, body) => { const k = norm(model); if (!k || seen.has(k)) return; seen.add(k);
+    models.push({ make: titleCase(make), model, body: body === 'suv' || body === 'truck' ? body : '', yearFrom: from || 0, yearTo: Math.min(to || from || 0, now), extra: true }); };
+  for (const [m, a, b, body] of (CLASSICS[key] || [])) push(m, a, b, body);
+  // AI fill-in: read from cache; if missing, build it in the background so the next search has it.
+  const xKey = new Request('https://cardex-cache.local/vpic-extra/v1/' + encodeURIComponent(key));
+  const xHit = await caches.default.match(xKey);
+  if (xHit) (await xHit.json()).forEach(m => push(m.model, m.from, m.to, m.body));
+  else if (env && !rest) ctx.waitUntil(aiExtras(env, titleCase(make), [...seen]).then(list =>
+    caches.default.put(xKey, new Response(JSON.stringify(list), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=' + (list.length ? 2592000 : 3600) } }))).catch(() => {}));
+  models.sort((a, b) => b.yearTo - a.yearTo || (b.yearTo - b.yearFrom) - (a.yearTo - a.yearFrom) || a.model.localeCompare(b.model));
   const words = rest ? rest.split(' ') : [];
   const results = words.length ? models.filter(m => { const n = norm(m.model); return words.every(w => n.includes(w)); }) : models;
   return { matched: true, make: titleCase(make), query: rest, results, source: 'NHTSA' };
 }
-function titleCase(s) { return String(s).toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase()).replace(/\bBmw\b/, 'BMW').replace(/\bGmc\b/, 'GMC').replace(/\bMini\b/, 'MINI').replace(/-Benz/, '-Benz'); }
+function titleCase(s) { return String(s).toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase()).replace(/\bBmw\b/, 'BMW').replace(/\bGmc\b/, 'GMC').replace(/\bMini\b/, 'MINI').replace(/-Benz/, '-Benz').replace(/\bAmc\b/, 'AMC').replace(/^Delorean$/, 'DeLorean'); }
 
 
 // ---------- provider chain ----------

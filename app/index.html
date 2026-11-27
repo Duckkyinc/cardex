@@ -424,7 +424,7 @@ const WAPI='https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*
 // Find a photo of the right generation. Search Wikipedia for the model's articles, read each one's intro,
 // and pick the article whose production years include the car's year (e.g. a 2005 Mustang -> "fifth generation").
 const photoKey=c=>`${c.year||''} ${nameOf(c)}`.trim().toLowerCase();
-const baseModel=c=>String(c.model||'').split(/\s+/)[0];
+const baseModel=c=>{const w=String(c.model||'').replace(/\(.*?\)/g,'').trim().split(/\s+/);return w[1]&&(/^(model|series|type|silver|land|mark|grand|road|super|willys|dino)$/i.test(w[0])||/^\d+$/.test(w[0]))?w.slice(0,2).join(' '):w[0]||''};
 const pagesCache=new Map();
 async function searchPages(q){if(pagesCache.has(q))return pagesCache.get(q);
  const p=timed(WAPI.replace('prop=pageimages','prop=pageimages|extracts')+'&exintro=1&explaintext=1&exlimit=20&exchars=1200&generator=search&gsrlimit=15&gsrnamespace=0&gsrsearch='+encodeURIComponent(q),7000)
@@ -776,12 +776,14 @@ async function dbSearch(q){
   if(!r||!r.matched||!Array.isArray(r.results)||!r.results.length)return null;
   return r.results.map(m=>({make:String(m.make||''),model:tidy(String(m.model||'')),year:String(m.yearTo||''),yearFrom:+m.yearFrom||0,yearTo:+m.yearTo||0,
    body:['suv','truck'].includes(m.body)?m.body:'sedan',paint:'#8a8f98',wiki:'',db:true,trim:''}))}catch(_){return null}}
+// Every model of the brand is kept in results, so sort and filters work on all of them; only DB_PAGE more are drawn at a time.
 function showDb(list,me){
- dbMode=true;dbAll=list;results=[];dbShown=0;$('sGrid').innerHTML='';
+ dbMode=true;dbAll=list;results=list.slice();dbShown=0;$('sGrid').innerHTML='';
  $('sBar').classList.remove('hide');setDbControls(true);moreDb(me)}
-async function moreDb(me){
- const add=dbAll.slice(dbShown,dbShown+DB_PAGE);dbShown+=add.length;add.forEach(c=>results.push(c));
- renderSearch(false);await photos(add);if(me===sCtl)renderSearch(false)}
+async function moreDb(me,reset){
+ if(reset)dbShown=0;dbShown+=DB_PAGE;renderSearch(false);
+ const need=viewList().slice(0,dbShown).map(x=>x.c).filter(c=>!c.img);if(!need.length)return;
+ await photos(need);if(me===sCtl)renderSearch(false)}
 function setDbControls(on){
  // The database has no prices or body styles for every car, so those filters hide here.
  $('sPrice').classList.toggle('hide',on);$('sBody').classList.toggle('hide',on);
@@ -816,13 +818,13 @@ function viewList(){const v=sView();let list=results.map((c,i)=>({c,i}));
   rare:(a,b)=>RANK[rarOf(b.c)]-RANK[rarOf(a.c)]||val(b.c)-val(a.c),az:(a,b)=>nameOf(a.c).localeCompare(nameOf(b.c))}[v.sort];
  if(S)list.sort(S);return list}
 function renderSearch(loading){
- const g=$('sGrid'),list=viewList();
+ const g=$('sGrid'),all=viewList(),list=dbMode?all.slice(0,dbShown):all;renderSearch.total=all.length;
  ['sSort','sEra','sBody','sPrice'].forEach(id=>$(id).classList.toggle('on',id==='sSort'?$(id).value!=='best':!!$(id).value));
- $('sShown').textContent=viewActive()?`Showing ${list.length} of ${results.length} cars`:'';$('sShown').classList.toggle('hide',!viewActive());
+ $('sShown').textContent=viewActive()?`${all.length} of ${results.length} cars`:'';$('sShown').classList.toggle('hide',!viewActive());
  g.innerHTML=list.map(({c,i},n)=>card(c,i,false,n<4)).join('')+(loading?Array(4).fill('<div class="sk"></div>').join(''):'')+
   (!list.length&&!loading?'<div class="empty" style="grid-column:1/-1">No cars match these filters.</div>':'');
  if(!loading)finishResults()}
-['sSort','sEra','sBody','sPrice'].forEach(id=>$(id).addEventListener('change',()=>renderSearch(!!document.querySelector('#sGrid .sk'))));
+['sSort','sEra','sBody','sPrice'].forEach(id=>$(id).addEventListener('change',()=>dbMode?moreDb(sCtl,true):renderSearch(!!document.querySelector('#sGrid .sk'))));
 // Shows streamed cars in groups (no flicker): new cards are appended, existing ones are left alone,
 // and each group's photos are filled in place once found.
 function streamFeed(me,startEmpty=true){
@@ -840,8 +842,8 @@ function streamFeed(me,startEmpty=true){
  return{push(c){pending.push(c);const need=first&&startEmpty?2:4;if(pending.length>=need)flush();else if(!timer)timer=setTimeout(flush,first?450:700)},
   async done(){await flush()}}}
 function finishResults(){const g=$('sGrid');if(viewActive()&&g.querySelector('.sk')){renderSearch(false);return}g.querySelectorAll('.sk').forEach(x=>x.remove());g.querySelector('#sMore')?.remove();
- if(dbMode){if(dbShown<dbAll.length)g.insertAdjacentHTML('beforeend',`<button class="btn g more" id="sMore" style="grid-column:1/-1">Show more (${dbAll.length-dbShown} more)</button>`);
-  if(!g.querySelector('.dbsrc'))g.insertAdjacentHTML('beforeend','<p class="note dbsrc" style="grid-column:1/-1;margin:4px 0 0">Models from the US government vehicle database (NHTSA), 1981 to today. Tap a car for specs and price.</p>');return}
+ if(dbMode){const left=(renderSearch.total||0)-dbShown;if(left>0)g.insertAdjacentHTML('beforeend',`<button class="btn g more" id="sMore" style="grid-column:1/-1">Show more (${left} more)</button>`);
+  if(!g.querySelector('.dbsrc'))g.insertAdjacentHTML('beforeend','<p class="note dbsrc" style="grid-column:1/-1;margin:4px 0 0">'+results.length+' models, from classics to today. Tap a car for specs and price.</p>');return}
  if(results.length>=8)g.insertAdjacentHTML('beforeend',`<button class="btn g more" id="sMore" style="grid-column:1/-1">Show more</button>`)}
 function drawResults(loading){renderSearch(loading)}
 let lastQ='';
