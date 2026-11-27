@@ -141,7 +141,7 @@ dl.spec dt{color:var(--mute)}dl.spec dd{margin:0;font-weight:600}
 .loctog i::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;transition:transform .15s}
 .loctog input:checked+i{background:var(--acc)}.loctog input:checked+i::after{transform:translateX(20px)}
 .loctog input:focus-visible+i{outline:3px solid var(--acctxt);outline-offset:2px}
-#map{height:calc(100dvh - 330px - var(--top) - var(--bot));min-height:320px;border-radius:18px;overflow:hidden;border:1px solid var(--line);background:var(--panel);z-index:0}
+#map{height:calc(100dvh - 200px - var(--top) - var(--bot));min-height:320px;border-radius:18px;overflow:hidden;border:1px solid var(--line);background:var(--panel);z-index:0}
 .tiles-dark{filter:invert(1) hue-rotate(180deg) brightness(.95) contrast(.9)}
 .leaflet-popup-content{margin:10px 12px;font:14px/1.4 Archivo,system-ui,sans-serif}
 .leaflet-popup-content b{display:block;font-size:15px}
@@ -181,9 +181,6 @@ dl.spec dt{color:var(--mute)}dl.spec dd{margin:0;font-weight:600}
     <div class="stat"><b id="sValue">$0</b><span>Garage value</span></div>
     <div class="stat"><b id="sRare">–</b><span>Rarest</span></div>
   </div>
-  <div class="seg hide" id="cSeg" style="margin-bottom:12px"><button type="button" id="segGrid" aria-selected="true">Cards</button><button type="button" id="segMap" aria-selected="false">Map</button></div>
-  <div id="mapWrap" class="hide"><div id="map"></div><p class="note" id="mapNote" style="margin:10px 0 0"></p></div>
-  <div id="gridWrap">
   <div class="bar">
     <input class="field" id="q" type="search" placeholder="Filter" aria-label="Filter collection">
     <select class="field" id="sort" aria-label="Sort">
@@ -193,8 +190,14 @@ dl.spec dt{color:var(--mute)}dl.spec dd{margin:0;font-weight:600}
   <div class="grid" id="grid"></div>
   <div class="empty hide" id="empty">No cars yet. Head to the camera and catch your first one.</div>
   <div class="pager hide" id="pager"><button id="prev" aria-label="Previous page">‹</button><span id="pg"></span><button id="next" aria-label="Next page">›</button></div>
-  </div>
   <p class="note" id="banner" style="text-align:center;margin-top:14px">Loading…</p>
+</section>
+
+<!-- MAP -->
+<section class="view hide" id="v-map">
+  <div class="vh"><h1>Catch map</h1><span class="note" id="mapCount"></span></div>
+  <div id="map"></div>
+  <p class="note" id="mapNote" style="margin:10px 0 0"></p>
 </section>
 
 <!-- SEARCH -->
@@ -225,6 +228,7 @@ dl.spec dt{color:var(--mute)}dl.spec dd{margin:0;font-weight:600}
 <nav class="tabs" aria-label="Main">
   <button data-tab="cam" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Camera</button>
   <button data-tab="col"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>Collection</button>
+  <button data-tab="map" id="mapTab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 21s-6.5-5.6-6.5-11A6.5 6.5 0 0 1 18.5 10c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg>Map</button>
   <button data-tab="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>Search</button>
 </nav>
 
@@ -416,9 +420,9 @@ $('aOut').onclick=async()=>{const b=$('aOut');if(!b.dataset.arm&&(cars.some(c=>c
 
 /* ---------- tabs ---------- */
 let tab='cam';
-function go(t){tab=t;['cam','col','search'].forEach(k=>$('v-'+k).classList.toggle('hide',k!==t));
+function go(t){tab=t;['cam','col','map','search'].forEach(k=>$('v-'+k).classList.toggle('hide',k!==t));
  document.querySelectorAll('nav.tabs button').forEach(b=>b.dataset.tab===t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
- if(t!=='col')setSelect(false);if(t==='cam'){autoCam();liveLoop()}else stopCam();scrollTo(0,0)}
+ if(t!=='col')setSelect(false);if(t==='cam'){autoCam();liveLoop()}else stopCam();if(t==='map')showMap();scrollTo(0,0)}
 document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>go(b.dataset.tab));
 
 /* ---------- on-phone car check (free, no API): TensorFlow.js + COCO-SSD ---------- */
@@ -526,7 +530,7 @@ function card(c,i,selMode){const r=rar(c.rarity);return`<button class="card${sel
  <div class="bd"><h4>${esc(nameOf(c))}</h4><div class="mt"><span><i class="dot" style="background:var(--${r})"></i>${esc(c.year)}</span><b>${esc(short(c.value))}</b></div></div></button>`}
 let view=[];
 function renderCol(){
- if(typeof drawPins==='function'&&!$('mapWrap').classList.contains('hide'))drawPins();
+ if(typeof drawPins==='function'&&tab==='map')drawPins();
  const q=$('q').value.trim().toLowerCase();
  view=cars.filter(c=>!q||`${nameOf(c)} ${c.year} ${c.trim} ${c.color}`.toLowerCase().includes(q)).sort(SORTS[$('sort').value]);
  const pages=Math.max(1,Math.ceil(view.length/PAGE));page=Math.min(page,pages-1);
@@ -538,7 +542,7 @@ function renderCol(){
  $('sValue').textContent=short(cars.reduce((t,c)=>t+(c.value||0),0));
  const top=[...cars].sort(SORTS.rarity)[0];$('sRare').textContent=top?top.model||top.make:'–';
  sel.forEach(id=>{if(!cars.some(c=>c.id===id))sel.delete(id)});$('selN').textContent=sel.size+' selected';$('selDel').disabled=!sel.size;
- $('selBtn').classList.toggle('hide',(!cars.length&&!selecting)||!$('mapWrap').classList.contains('hide'));
+ $('selBtn').classList.toggle('hide',!cars.length&&!selecting);
 }
 $('q').addEventListener('input',()=>{page=0;renderCol()});$('sort').addEventListener('change',()=>{page=0;renderCol()});
 $('prev').onclick=()=>{page--;renderCol();scrollTo(0,0)};$('next').onclick=()=>{page++;renderCol();scrollTo(0,0)};
@@ -606,11 +610,7 @@ $('locOn').addEventListener('change',()=>{
  navigator.geolocation.getCurrentPosition(()=>{locOn=true;ls.set('cardex_loc','1');$('locSub').textContent='On. Only you can see your map.'},
   ()=>{locOn=false;$('locOn').checked=false;$('locSub').textContent='Location is blocked. Allow it in your browser settings.'},{timeout:15000})});
 if(locOn)$('locSub').textContent='On. Only you can see your map.';
-$('cSeg').classList.toggle('hide',!canMap);
-function cSeg(m){$('segGrid').setAttribute('aria-selected',m==='grid');$('segMap').setAttribute('aria-selected',m==='map');
- $('gridWrap').classList.toggle('hide',m!=='grid');$('mapWrap').classList.toggle('hide',m!=='map');$('selBtn').classList.toggle('hide',m==='map'||!cars.length);
- if(m==='map'){setSelect(false);showMap()}}
-$('segGrid').onclick=()=>cSeg('grid');$('segMap').onclick=()=>cSeg('map');
+$('mapTab').classList.toggle('hide',!canMap);
 function loadCss(href){return new Promise(ok=>{const l=document.createElement('link');l.rel='stylesheet';l.href=href;l.onload=ok;l.onerror=ok;document.head.appendChild(l)})}
 let leafP=null;
 function loadLeaflet(){return leafP||(leafP=Promise.all([loadCss('https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'),loadScript('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js')]))}
@@ -628,9 +628,10 @@ function drawPins(){
  const css=getComputedStyle(document.documentElement);
  pinned.forEach(c=>{const r=rar(c.rarity),col=css.getPropertyValue('--'+r).trim()||'#8a8f98';
   const box=document.createElement('div');const b=document.createElement('b');b.textContent=nameOf(c);const y=document.createElement('span');y.textContent=[c.year,r[0].toUpperCase()+r.slice(1)].filter(Boolean).join(' · ');
-  const btn=document.createElement('button');btn.className='pop-btn';btn.textContent='View car';btn.onclick=()=>openSheet(c,'col');box.append(b,y,btn);
+  const btn=document.createElement('button');btn.className='pop-btn';btn.textContent='View car';btn.onclick=()=>{map.closePopup();openSheet(c,'col')};box.append(b,y,btn);
   L.circleMarker([c.loc.lat,c.loc.lng],{radius:9,color:'#fff',weight:2.5,fillColor:col,fillOpacity:1}).bindPopup(box).addTo(mapLayer)});
  if(pinned.length)map.fitBounds(L.latLngBounds(pinned.map(c=>[c.loc.lat,c.loc.lng])).pad(.25),{maxZoom:15});
+ $('mapCount').textContent=pinned.length?pinned.length+' pinned':'';
  $('mapNote').textContent=pinned.length?`${pinned.length} of ${cars.length} catches have a location. Only you can see this map.`:
   'No pinned catches yet. Turn on “Save catch location” in the Camera tab, then go catch some cars.'}
 

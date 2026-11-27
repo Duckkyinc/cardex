@@ -6,7 +6,7 @@ Photograph real cars and collect them. Cardex identifies the make, model and yea
 - **Collection:** paged grid with real car photos (from Wikipedia), filter, sort and multi-select delete.
 - **Search:** look up any car, even a vague description, and tap a result for specs and price.
 - **Accounts:** username and password only (no email). Your collection syncs to any phone, and other players can look up your profile. Personal photos stay private.
-- **Catch map:** optional (off by default). Turn on “Save catch location” in the Camera tab to pin catches on a private map in Collection → Map. Locations never appear on public profiles.
+- **Catch map:** optional (off by default). Turn on “Save catch location” in the Camera tab to pin catches on a private map in the Map tab. Locations never appear on public profiles.
 - **Free car check:** a TensorFlow.js model on the phone rejects shots with no car before anything is sent to the AI.
 
 - **App:** a static web app (`index.html`) hosted on GitHub Pages. It installs to your home screen and your collection is saved on your phone.
