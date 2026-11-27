@@ -51,6 +51,8 @@ button{cursor:pointer;background:none;border:0;padding:0}
 .vf.busy .sweep{display:block;animation:sw 1.5s ease-in-out infinite alternate}
 @keyframes sw{to{top:calc(100% - 3px)}}
 @media(prefers-reduced-motion:reduce){.vf.busy .sweep{animation:none;top:50%}}
+.live{position:absolute;top:18px;left:50%;transform:translateX(-50%);z-index:4;background:#000b;color:#fff;border-radius:999px;padding:6px 14px;font-size:13px;font-weight:700;white-space:nowrap}
+.live.ok{background:var(--y);color:var(--yink)}
 .msg{position:absolute;left:12px;right:12px;bottom:12px;z-index:4;background:#000d;color:#fff;border-radius:14px;padding:12px 14px;font-size:15px}
 .msg b{display:block}
 .shutter-row{display:flex;justify-content:center;align-items:center;gap:28px;margin-top:18px}
@@ -147,6 +149,7 @@ dl.spec dt{color:var(--mute)}dl.spec dd{margin:0;font-weight:600}
       <button class="pill" id="startCam">Turn on camera</button>
     </div>
     <div class="sweep"></div>
+    <div class="live hide" id="live"></div>
     <div class="msg hide" id="msg"></div>
   </div>
   <div class="shutter-row"><button class="shutter" id="shutter" aria-label="Take photo"><i></i></button></div>
@@ -323,29 +326,56 @@ async function localStore(){try{idb=await openIdb();cars=(await tx('readonly',s=
 let tab='cam';
 function go(t){tab=t;['cam','col','search'].forEach(k=>$('v-'+k).classList.toggle('hide',k!==t));
  document.querySelectorAll('nav.tabs button').forEach(b=>b.dataset.tab===t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
- if(t!=='col')setSelect(false);if(t==='cam')autoCam();else stopCam();scrollTo(0,0)}
+ if(t!=='col')setSelect(false);if(t==='cam'){autoCam();liveLoop()}else stopCam();scrollTo(0,0)}
 document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>go(b.dataset.tab));
+
+/* ---------- on-phone car check (free, no API): TensorFlow.js + COCO-SSD ---------- */
+// Runs in the browser. Shots with no car in them are rejected here and never sent to the AI.
+let det=null,detP=null,liveT=0;
+const VEH=new Set(['car','truck','bus']);
+function loadScript(src){return new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=no;document.head.appendChild(e)})}
+function loadDet(){
+ if(IN_CLAUDE)return Promise.resolve(null);
+ return detP||(detP=(async()=>{
+  await loadScript('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js');
+  await loadScript('https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js');
+  det=await W.cocoSsd.load({base:'lite_mobilenet_v2'});return det})().catch(()=>null))}
+// true = car found, false = definitely no car, null = check unavailable (let the AI decide)
+async function carIn(src,w,h){
+ if(!det)return null;
+ try{const p=(await det.detect(src,6,.35)).filter(x=>VEH.has(x.class));
+  return p.some(x=>x.bbox[2]*x.bbox[3]>=.03*w*h)}catch(_){return null}}
+async function liveLoop(){
+ clearTimeout(liveT);const L=$('live');
+ if(!stream||tab!=='cam'){L.classList.add('hide');return}
+ if(det&&!busy&&video.videoWidth){const ok=await carIn(video,video.videoWidth,video.videoHeight);
+  if(ok!==null){L.textContent=ok?'Car in view':'Looking for a car…';L.classList.toggle('ok',ok);L.classList.remove('hide')}}
+ liveT=setTimeout(liveLoop,900)}
 
 /* ---------- camera ---------- */
 const video=$('video');
 async function startCam(){
  if(stream)return true;if(noLive||!navigator.mediaDevices?.getUserMedia){noLive=true;return false}
  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1440}},audio:false});
-  video.srcObject=stream;await video.play();video.classList.remove('hide');$('idle').classList.add('hide');return true}
+  video.srcObject=stream;await video.play();video.classList.remove('hide');$('idle').classList.add('hide');loadDet().then(liveLoop);return true}
  catch(_){stream=null;noLive=true;$('startCam').classList.add('hide');$('idleTxt').textContent='Tap the shutter to take a photo of a real car';return false}}
-function stopCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;video.classList.add('hide');if($('shot').classList.contains('hide'))$('idle').classList.remove('hide')}}
+function stopCam(){clearTimeout(liveT);$('live').classList.add('hide');if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;video.classList.add('hide');if($('shot').classList.contains('hide'))$('idle').classList.remove('hide')}}
 async function autoCam(){try{const p=await navigator.permissions?.query({name:'camera'});if(p&&p.state==='granted')startCam()}catch(_){}}
 $('startCam').onclick=()=>startCam();
 function canvasFrom(src,w,h,max){const s=Math.min(1,max/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*s);c.height=Math.round(h*s);c.getContext('2d').drawImage(src,0,0,c.width,c.height);return c}
 async function useFrame(src,w,h){
  const big=canvasFrom(src,w,h,1024);lastBlob=await new Promise(r=>big.toBlob(r,'image/jpeg',.86));
  lastThumb=canvasFrom(src,w,h,360).toDataURL('image/jpeg',.7);
- $('shot').src=big.toDataURL('image/jpeg',.8);$('shot').classList.remove('hide');$('idle').classList.add('hide');scan('')}
+ $('shot').src=big.toDataURL('image/jpeg',.8);$('shot').classList.remove('hide');$('idle').classList.add('hide');$('live').classList.add('hide');
+ if(!IN_CLAUDE){busy=true;$('vf').classList.add('busy');await loadDet();const ok=await carIn(big,big.width,big.height);busy=false;$('vf').classList.remove('busy');
+  if(ok===false){clearShot();showMsg('No car spotted','Get the whole car in the frame and try again.');liveLoop();return}}
+ scan('')}
 $('shutter').onclick=async()=>{
  if(busy)return;$('msg').classList.add('hide');
  if(stream&&video.videoWidth){useFrame(video,video.videoWidth,video.videoHeight);return}
  if(!noLive&&await startCam())return;
  $('camIn').click()};
+$('camIn').addEventListener('click',()=>loadDet());
 $('camIn').addEventListener('change',async e=>{
  const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
  // Anti-cheat: only photos taken just now (not old pictures from the gallery).
@@ -363,7 +393,7 @@ async function scan(hint){
    showMsg(T[r.kind]||'No car spotted',str(r.reason,160)||'Point at a real, full-size car.');return}
   pending=norm(r);await photos([pending]);openSheet(pending,'scan');
  }catch(e){clearShot();showMsg('Scan failed',errCopy(e&&e.code))}
- finally{busy=false;$('shutter').disabled=false;$('vf').classList.remove('busy')}}
+ finally{busy=false;$('shutter').disabled=false;$('vf').classList.remove('busy');liveLoop()}}
 
 /* ---------- detail sheet ---------- */
 function specRows(c){return[['Body',c.body],['Engine',c.engine],['Power',c.hp?c.hp+' hp':''],['Drivetrain',c.drivetrain],['Top speed',c.topSpeed?c.topSpeed+' mph':''],['0–60 mph',c.zeroTo60?c.zeroTo60+' s':''],['Made in',c.origin]]
