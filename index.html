@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cardex</title>
+<meta name="theme-color" content="#121418">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<script src="config.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a collector's tool, quick and a little thrilling, like pulling a rare card.
+   IDEA: a dashcam viewfinder that turns real cars into collectible cards for a binder.
+   PICTURE: the viewfinder itself, with corner brackets, a line-drawn car and a sweeping scan line.
+   COLOUR and TYPE: asphalt and white, road-paint yellow accent, rarity colours on cards; Archivo, expanded for titles.
+   LAYOUT: title bar with garage stats, scanner front and centre, the collection grid below. */
+:root{color-scheme:light dark;
+--bg:light-dark(#eceef1,#121418);--panel:light-dark(#ffffff,#1c1f25);--ink:light-dark(#111317,#f2f3f5);
+--mute:light-dark(#5b616b,#9aa1ab);--line:light-dark(#d7dae0,#2c3038);--y:#ffc400;--yink:#141414;
+--vf:#16181d;--common:#8a8f98;--uncommon:#2fa36b;--rare:#2f6bff;--epic:#c2368f;--legendary:#e89a00}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-stretch:125%;font-weight:850;line-height:1.05;margin:0;text-wrap:balance}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.wrap{max-width:1100px;margin:0 auto;padding:16px max(4vw,16px) 48px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:8px 0 18px}
+.logo{display:flex;align-items:center;gap:10px}
+.logo h1{font-size:32px;letter-spacing:-.01em}
+.stats{display:flex;gap:18px}
+.stat b{display:block;font-size:22px;font-stretch:125%;font-weight:800;white-space:nowrap}
+.stat span{font-size:13px;color:var(--mute)}
+.scan{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px;align-items:start}
+.vf{position:relative;aspect-ratio:4/3;background:var(--vf);border-radius:18px;overflow:hidden;color:#fff;
+ background-image:linear-gradient(#ffffff0d 1px,transparent 1px),linear-gradient(90deg,#ffffff0d 1px,transparent 1px);background-size:32px 32px}
+.vf img.shot{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.br{position:absolute;width:38px;height:38px;border:4px solid var(--y);z-index:2}
+.br.a{top:14px;left:14px;border-right:0;border-bottom:0;border-radius:8px 0 0 0}
+.br.b{top:14px;right:14px;border-left:0;border-bottom:0;border-radius:0 8px 0 0}
+.br.c{bottom:14px;left:14px;border-right:0;border-top:0;border-radius:0 0 0 8px}
+.br.d{bottom:14px;right:14px;border-left:0;border-top:0;border-radius:0 0 8px 0}
+.idle{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:10px;padding:24px;text-align:center}
+.idle svg{width:min(70%,340px);height:auto}
+.idle p{margin:0;color:#c9ced6;font-size:15px}
+.sweep{position:absolute;left:0;right:0;height:3px;background:var(--y);box-shadow:0 0 18px 6px #ffc40088;z-index:2;top:0;display:none}
+.vf.busy .sweep{display:block;animation:sweep 1.6s ease-in-out infinite alternate}
+@keyframes sweep{to{top:calc(100% - 3px)}}
+@media(prefers-reduced-motion:reduce){.vf.busy .sweep{animation:none;top:50%}}
+.tag{position:absolute;left:16px;bottom:16px;z-index:3;background:#000c;color:#fff;padding:6px 12px;border-radius:999px;font-size:14px;display:none}
+.vf.busy .tag{display:block}
+.side{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;display:grid;gap:14px}
+.side h2{font-size:26px}
+.side p{margin:0;color:var(--mute)}
+.btn{white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:0 22px;border-radius:14px;border:0;font-weight:750;font-stretch:112%}
+.btn.y{background:var(--y);color:var(--yink)}
+.btn.g{background:transparent;border:1.5px solid var(--line)}
+.btn[disabled]{opacity:.5;cursor:default}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row .btn{flex:1 1 120px;padding:0 14px}
+.hide{display:none!important}
+.res-top{display:flex;justify-content:space-between;gap:10px;align-items:start}
+.res-top h3{font-size:24px}
+.yr{color:var(--mute);font-weight:600;margin-top:4px}
+.chip{flex:none;display:inline-block;padding:4px 10px;border-radius:999px;color:#fff;font-size:13px;font-weight:700;white-space:nowrap;text-transform:capitalize}
+.price{display:flex;gap:16px;flex-wrap:wrap}
+.price div b{display:block;font-size:26px;font-stretch:125%;font-weight:850;white-space:nowrap}
+.price div span{font-size:13px;color:var(--mute)}
+dl.spec{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:0;font-size:15px}
+dl.spec dt{color:var(--mute)}dl.spec dd{margin:0;font-weight:600}
+.fact{background:light-dark(#fff6d6,#2a2510);border-radius:12px;padding:12px 14px;font-size:15px}
+.note{font-size:13px;color:var(--mute)}
+.fix{display:flex;gap:8px}.fix input{flex:1;min-height:48px;padding:0 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg)}
+.fix .btn{min-height:48px;padding:0 16px}
+.err{color:light-dark(#b42318,#ff8a7a);font-weight:600}
+.coll{margin-top:36px}
+.coll-h{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.coll-h h2{font-size:30px}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+.tools input,.tools select{min-height:44px;padding:0 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel)}
+.tools input{width:180px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden;text-align:left;padding:0;display:flex;flex-direction:column;border-top:5px solid var(--rc,var(--common))}
+.card .ph{aspect-ratio:4/3;background:var(--vf);width:100%;object-fit:cover;display:block}
+.card .bd{padding:10px 12px 12px;display:grid;gap:4px}
+.card h4{margin:0;font-size:16px;font-stretch:112%;font-weight:800;line-height:1.2}
+.card .mt{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--mute)}
+.card .mt b{color:var(--ink);white-space:nowrap}
+.empty{border:2px dashed var(--line);border-radius:16px;padding:32px 20px;text-align:center;color:var(--mute)}
+.banner{font-size:14px;color:var(--mute);margin:8px 0 0}
+dialog{border:0;border-radius:20px;padding:0;max-width:min(560px,94vw);width:100%;background:var(--panel);color:var(--ink)}
+dialog::backdrop{background:#000a}
+dialog img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:var(--vf)}
+dialog .in{padding:18px;display:grid;gap:14px}
+@media(max-width:760px){.scan{grid-template-columns:minmax(0,1fr)}.tools input{width:100%}.tools{width:100%}.tools>*{flex:1 1 140px}}
+@media(max-width:600px){.logo h1{font-size:28px}.stat b{font-size:19px}.side h2{font-size:22px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="logo">
+    <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#ffc400"/><path d="M8 25h24l-2-6-4-1-3-4H15l-4 5-3 1z" fill="#141414"/><circle cx="14" cy="26" r="3.2" fill="#ffc400" stroke="#141414" stroke-width="2"/><circle cx="27" cy="26" r="3.2" fill="#ffc400" stroke="#141414" stroke-width="2"/></svg>
+    <h1>Cardex</h1>
+  </div>
+  <div class="stats">
+    <div class="stat"><b id="sCount">0</b><span>cars caught</span></div>
+    <div class="stat"><b id="sValue">$0</b><span>garage value</span></div>
+    <div class="stat"><b id="sRare">–</b><span>rarest</span></div>
+  </div>
+</header>
+
+<section class="scan">
+  <div class="vf" id="vf">
+    <i class="br a"></i><i class="br b"></i><i class="br c"></i><i class="br d"></i>
+    <div class="idle" id="idle">
+      <svg viewBox="0 0 320 130" fill="none" stroke="#ffc400" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M18 92c0-10 6-16 18-18l40-6 34-28c8-6 18-9 28-9h56c12 0 22 4 30 12l24 24 38 6c10 2 16 8 16 18v8c0 4-3 7-7 7h-18"/>
+        <path d="M95 106H219M58 106H32c-8 0-14-5-14-12"/>
+        <path d="M116 66l26-22h40v22zM196 66V44h10c6 0 11 2 15 6l16 16z" stroke-opacity=".7"/>
+        <circle cx="76" cy="104" r="18"/><circle cx="76" cy="104" r="7" stroke-opacity=".6"/>
+        <circle cx="238" cy="104" r="18"/><circle cx="238" cy="104" r="7" stroke-opacity=".6"/>
+        <path d="M290 86h10M22 84h10" stroke-width="5"/>
+      </svg>
+      <p>Point your camera at any car</p>
+    </div>
+    <img class="shot hide" id="shot" alt="Your photo">
+    <div class="sweep"></div>
+    <div class="tag">Scanning…</div>
+  </div>
+
+  <div class="side" id="side">
+    <div id="start">
+      <h2>Catch a car</h2>
+      <p style="margin-top:8px">Take a photo of any car. Cardex works out the make, model, year, specs and price, then adds it to your collection.</p>
+    </div>
+    <div class="row" id="pickRow">
+      <label class="btn y" for="cam">📷 Scan a car</label>
+      <label class="btn g" for="lib">Upload photo</label>
+    </div>
+    <input type="file" id="cam" accept="image/*" capture="environment" class="hide">
+    <input type="file" id="lib" accept="image/*" class="hide">
+
+    <div id="result" class="hide" style="display:grid;gap:14px">
+      <div class="res-top">
+        <div><h3 id="rName"></h3><div class="yr" id="rYear"></div></div>
+        <span class="chip" id="rRare"></span>
+      </div>
+      <div class="price">
+        <div><b id="rVal"></b><span>Est. value today</span></div>
+        <div><b id="rMsrp"></b><span>Price when new</span></div>
+      </div>
+      <dl class="spec" id="rSpec"></dl>
+      <div class="fact" id="rFact"></div>
+      <div class="note" id="rConf"></div>
+      <div class="row">
+        <button class="btn y" id="add">Add to Cardex</button>
+        <button class="btn g" id="again">Discard</button>
+      </div>
+      <form class="fix" id="fix">
+        <input id="fixIn" placeholder="Wrong car? Type what it is" aria-label="Correct the car">
+        <button class="btn g" type="submit">Rescan</button>
+      </form>
+    </div>
+    <p class="err hide" id="err"></p>
+    <p class="note">Prices are AI estimates in US dollars, not quotes. Check real listings before buying or selling.</p>
+  </div>
+</section>
+
+<section class="coll">
+  <div class="coll-h">
+    <h2>My collection</h2>
+    <div class="tools">
+      <input id="q" type="search" placeholder="Search make or model" aria-label="Search collection">
+      <select id="sort" aria-label="Sort collection">
+        <option value="new">Newest catch</option>
+        <option value="value">Highest value</option>
+        <option value="rarity">Rarest first</option>
+        <option value="year">Model year</option>
+        <option value="name">A to Z</option>
+      </select>
+    </div>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div class="empty hide" id="empty">No cars yet. Scan your first one above. Every car you catch shows up here.</div>
+  <p class="banner" id="banner">Loading your collection…</p>
+</section>
+</div>
+
+<dialog id="dlg">
+  <img id="dImg" alt="">
+  <div class="in">
+    <div class="res-top"><div><h3 id="dName" style="font-size:24px"></h3><div class="yr" id="dYear"></div></div><span class="chip" id="dRare"></span></div>
+    <div class="price"><div><b id="dVal"></b><span>Est. value today</span></div><div><b id="dMsrp"></b><span>Price when new</span></div></div>
+    <dl class="spec" id="dSpec"></dl>
+    <div class="fact" id="dFact"></div>
+    <div class="note" id="dWhen"></div>
+    <div class="row">
+      <button class="btn g" id="dDel">Release car</button>
+      <button class="btn y" id="dClose">Close</button>
+    </div>
+  </div>
+</dialog>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const API=(window.CARDEX_CONFIG||{}).workerUrl||'';
+const RANK={common:0,uncommon:1,rare:2,epic:3,legendary:4};
+const money=n=>typeof n==='number'&&isFinite(n)&&n>0?'$'+Math.round(n).toLocaleString('en-US'):'—';
+const short=n=>n>=1e6?'$'+(n/1e6).toFixed(1)+'M':n>=1e4?'$'+Math.round(n/1e3)+'k':money(n);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rar=r=>RANK[String(r).toLowerCase()]!=null?String(r).toLowerCase():'common';
+const safeImg=s=>typeof s==='string'&&s.startsWith('data:image/')?s:'';
+let idb=null,cars=[],pending=null,lastBlob=null,lastThumb='',useLocal=false,openId=null;
+
+function chip(el,r){r=rar(r);el.textContent=r;el.style.background=`var(--${r})`}
+function specRows(c){return [['Body',c.body],['Engine',c.engine],['Power',c.hp?c.hp+' hp':''],['Drivetrain',c.drivetrain],['Top speed',c.topSpeed?c.topSpeed+' mph':''],['0–60',c.zeroTo60?c.zeroTo60+' s':''],['Made in',c.origin]]
+ .filter(r=>r[1]).map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}
+function fill(p,c){
+ $(p+'Name').textContent=[c.make,c.model].filter(Boolean).join(' ');
+ $(p+'Year').textContent=[c.year,c.trim].filter(Boolean).join(' · ');
+ chip($(p+'Rare'),c.rarity);$(p+'Val').textContent=money(c.value);$(p+'Msrp').textContent=money(c.msrpNew);
+ $(p+'Spec').innerHTML=specRows(c);$(p+'Fact').textContent=c.fact||'';$(p+'Fact').classList.toggle('hide',!c.fact);
+}
+
+/* ---------- image prep ---------- */
+function loadImg(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('bad image'));i.src=u})}
+function draw(img,max,type,q){const s=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');
+ c.width=Math.round(img.naturalWidth*s);c.height=Math.round(img.naturalHeight*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c}
+
+/* ---------- scanning ---------- */
+async function scan(hint){
+ if(!lastBlob)return;
+ if(!API){showErr('Scanning isn’t set up yet: add your Worker URL to config.js.');return}
+ $('vf').classList.add('busy');$('result').classList.add('hide');$('err').classList.add('hide');$('pickRow').classList.add('hide');$('start').classList.remove('hide');
+ $('start').innerHTML='<h2>Scanning…</h2><p style="margin-top:8px">Reading the badge, lights and body lines. This can take up to a minute.</p>';
+ try{
+  const image=await new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(',')[1]);fr.onerror=no;fr.readAsDataURL(lastBlob)});
+  const resp=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({image,hint:hint||''})});
+  if(!resp.ok)throw{code:resp.status===429?'rate_limited':'upstream_error'};
+  const r=await resp.json();
+  if(!r||typeof r!=='object')throw{code:'invalid_json'};
+  if(r.is_car===false){resetStart();showErr('No car spotted: '+String(r.reason||'try another photo')+'.');return}
+  pending={make:str(r.make),model:str(r.model),year:str(r.year),trim:str(r.trim),body:str(r.body),engine:str(r.engine),hp:num(r.hp),drivetrain:str(r.drivetrain),
+   topSpeed:num(r.topSpeed),zeroTo60:num(r.zeroTo60),origin:str(r.origin),msrpNew:num(r.msrpNew),value:num(r.value),rarity:rar(r.rarity),color:str(r.color),fact:str(r.fact,240),confidence:str(r.confidence)};
+  fill('r',pending);
+  $('rConf').textContent=pending.confidence?`Match confidence: ${pending.confidence}${pending.color?' · '+pending.color:''}`:'';
+  $('start').classList.add('hide');$('result').classList.remove('hide');$('fixIn').value='';
+ }catch(e){resetStart();showErr(errCopy(e&&e.code))}
+ finally{$('vf').classList.remove('busy')}
+}
+const str=(v,m=80)=>v==null?'':String(v).slice(0,m);
+const num=v=>{const n=Number(v);return isFinite(n)&&n>0?n:null};
+function errCopy(c){return({
+ rate_limited:'Too many scans right now. Wait a minute and try again.',image_rejected:'That photo couldn’t be read. Try a different one.',
+ invalid_json:'The scan came back garbled. Tap Scan to try again.',
+ })[c]||'Scan failed. Check your connection and try again.'}
+function showErr(t){$('err').textContent=t;$('err').classList.remove('hide')}
+function resetStart(){$('start').classList.remove('hide');$('start').innerHTML='<h2>Catch a car</h2><p style="margin-top:8px">Take a photo of any car. Cardex works out the make, model, year, specs and price, then adds it to your collection.</p>';$('pickRow').classList.remove('hide');$('result').classList.add('hide')}
+function clearShot(){$('shot').classList.add('hide');$('idle').classList.remove('hide');lastBlob=null;pending=null}
+
+async function onPick(e){
+ const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
+ $('err').classList.add('hide');
+ try{
+  const img=await loadImg(f);
+  const big=draw(img,1024);lastBlob=await new Promise(r=>big.toBlob(r,'image/jpeg',.88));
+  lastThumb=draw(img,520).toDataURL('image/jpeg',.72);
+  $('shot').src=lastThumb;$('shot').classList.remove('hide');$('idle').classList.add('hide');
+  scan('');
+ }catch(_){showErr('That file isn’t a photo Cardex can read.')}
+}
+$('cam').addEventListener('change',onPick);$('lib').addEventListener('change',onPick);
+$('again').onclick=()=>{clearShot();resetStart()};
+$('fix').addEventListener('submit',e=>{e.preventDefault();const h=$('fixIn').value.trim();if(h)scan(h)});
+$('add').onclick=async()=>{
+ if(!pending)return;$('add').disabled=true;
+ const id='c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+ const doc={...pending,photo:lastThumb,ts:Date.now()};
+ try{await save(id,doc);clearShot();resetStart();
+  $('start').innerHTML=`<h2>Caught!</h2><p style="margin-top:8px"></p>`;$('start').querySelector('p').textContent=`${doc.make} ${doc.model} added to your Cardex. Scan another one.`;
+ }catch(e){showErr(e&&e.code==='quota_exceeded'?'Your Cardex is full. Release a few cars to make room.':'Couldn’t save that car. Try again.')}
+ finally{$('add').disabled=false}
+};
+
+/* ---------- storage (IndexedDB on this device) ---------- */
+function openDb(){return new Promise((ok,no)=>{const r=indexedDB.open('cardex',1);r.onupgradeneeded=()=>r.result.createObjectStore('cars',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+function tx(mode,fn){return new Promise((ok,no)=>{const t=idb.transaction('cars',mode),st=t.objectStore('cars'),q=fn(st);t.oncomplete=()=>ok(q&&q.result);t.onerror=()=>no(t.error)})}
+async function save(id,doc){const c={id,...doc};if(idb)await tx('readwrite',st=>st.put(c));cars=cars.filter(x=>x.id!==id);cars.push(c);render()}
+async function remove(id){if(idb)await tx('readwrite',st=>st.delete(id));cars=cars.filter(c=>c.id!==id);render()}
+
+/* ---------- collection ---------- */
+function render(){
+ const q=$('q').value.trim().toLowerCase(),s=$('sort').value;
+ let list=cars.filter(c=>!q||`${c.make} ${c.model} ${c.year} ${c.trim}`.toLowerCase().includes(q));
+ const by={new:(a,b)=>(b.ts||0)-(a.ts||0),value:(a,b)=>(b.value||0)-(a.value||0),rarity:(a,b)=>RANK[rar(b.rarity)]-RANK[rar(a.rarity)]||(b.value||0)-(a.value||0),
+  year:(a,b)=>parseInt(b.year||0)-parseInt(a.year||0),name:(a,b)=>`${a.make} ${a.model}`.localeCompare(`${b.make} ${b.model}`)}[s];
+ list.sort(by);
+ $('grid').innerHTML=list.map(c=>{const r=rar(c.rarity),p=safeImg(c.photo);return `<button class="card" data-id="${esc(c.id)}" style="--rc:var(--${r})">
+  ${p?`<img class="ph" src="${p}" alt="">`:'<div class="ph"></div>'}
+  <div class="bd"><h4>${esc(c.make)} ${esc(c.model)}</h4><div class="mt"><span>${esc(c.year)} · <span style="color:var(--${r});font-weight:700;text-transform:capitalize">${r}</span></span><b>${esc(short(c.value||0))}</b></div></div></button>`}).join('');
+ $('empty').classList.toggle('hide',cars.length>0);
+ $('sCount').textContent=cars.length;
+ $('sValue').textContent=short(cars.reduce((t,c)=>t+(c.value||0),0))==='—'?'$0':short(cars.reduce((t,c)=>t+(c.value||0),0));
+ const top=[...cars].sort(by===undefined?()=>0:(a,b)=>RANK[rar(b.rarity)]-RANK[rar(a.rarity)]||(b.value||0)-(a.value||0))[0];
+ $('sRare').textContent=top?top.model||top.make:'–';
+ if(openId&&!cars.find(c=>c.id===openId)&&$('dlg').open)$('dlg').close();
+}
+$('q').addEventListener('input',render);$('sort').addEventListener('change',render);
+$('grid').addEventListener('click',e=>{const b=e.target.closest('.card');if(!b)return;const c=cars.find(x=>x.id===b.dataset.id);if(!c)return;
+ openId=c.id;fill('d',c);const p=safeImg(c.photo);$('dImg').src=p||'';$('dImg').classList.toggle('hide',!p);
+ $('dWhen').textContent=c.ts?'Caught '+new Date(c.ts).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}):'';
+ $('dDel').textContent='Release car';$('dDel').dataset.arm='';$('dlg').showModal()});
+$('dClose').onclick=()=>$('dlg').close();
+$('dlg').addEventListener('click',e=>{if(e.target===$('dlg'))$('dlg').close()});
+$('dDel').onclick=async()=>{const b=$('dDel');if(!b.dataset.arm){b.dataset.arm='1';b.textContent='Tap again to release';return}
+ try{await remove(openId);$('dlg').close()}catch(_){b.textContent='Couldn’t release. Try again';b.dataset.arm=''}};
+
+/* ---------- boot ---------- */
+render();
+if(!API)showErr('Scanning isn’t set up yet: add your Worker URL to config.js.');
+(async()=>{
+ try{idb=await openDb();cars=(await tx('readonly',st=>st.getAll()))||[];try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(_){}
+  $('banner').textContent='Your collection is saved on this device. Add Cardex to your home screen to use it like an app.'}
+ catch(_){$('banner').textContent='This browser can’t save cars, so your collection will reset when you close it.'}
+ render();
+})();
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>
