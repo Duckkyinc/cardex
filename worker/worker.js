@@ -66,6 +66,16 @@ function same(a, b) { // constant-time string compare
 
 export default {
   async fetch(request, env, ctx) {
+    try { return await handle(request, env, ctx); }
+    catch (e) {
+      const allowed = env.ALLOWED_ORIGIN || '*';
+      return new Response(JSON.stringify({ error: 'Server error. Try again.', detail: String(e && e.message || e).slice(0, 200) }),
+        { status: 500, headers: { 'Access-Control-Allow-Origin': allowed, 'content-type': 'application/json', 'Vary': 'Origin' } });
+    }
+  },
+};
+
+async function handle(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, '') || '/';
     const origin = request.headers.get('Origin') || '';
@@ -223,11 +233,18 @@ export default {
       const hit = await caches.default.match(cacheKey);
       if (hit) return new Response(hit.body, { headers: { ...cors, 'content-type': 'application/json', 'x-cardex-cache': 'hit' } });
     }
+    // Fair use: each player (by internet address) gets a daily allowance so one person can't use up everyone's free AI.
+    // Saved answers above don't count; only real AI work does.
+    const kind = isSearch ? 'search' : isCar ? 'car' : 'scan';
+    const limit = await dailyLimit(request, kind, env);
+    if (limit.over) {
+      return reply({ error: kind === 'scan' ? "You've used today's scans. Come back tomorrow!" : "You've hit today's search limit. Come back tomorrow!", code: 'daily_limit' }, 429);
+    }
     // Stream search results line by line with the free AI so cars appear as soon as each one is written.
     if (isSearch && body.stream && !env.ANTHROPIC_API_KEY && !env.GEMINI_API_KEY && env.AI && !resting('cf')) {
       const exclude = Array.isArray(body.exclude) ? body.exclude.filter(x => typeof x === 'string').map(x => x.slice(0, 60)) : [];
       const q = body.query.trim();
-      try { return await streamSearch(env, ctx, [SEARCH_LINES(q, exclude, 'For this reply, only include cars with a model year of 2000 or newer.'), SEARCH_LINES(q, exclude, 'For this reply, only include cars with a model year before 2000. If there are none, reply with nothing.')], cacheKey, cors); }
+      try { ctx.waitUntil(limit.use()); return await streamSearch(env, ctx, [SEARCH_LINES(q, exclude, 'For this reply, only include cars with a model year of 2000 or newer.'), SEARCH_LINES(q, exclude, 'For this reply, only include cars with a model year before 2000. If there are none, reply with nothing.')], cacheKey, cors); }
       catch (e) { if (e && e.status === 429) return reply({ error: 'Cardex is busy right now. Try again later.' }, 429); /* fall through to the normal path */ }
     }
     let text;
@@ -242,12 +259,12 @@ export default {
     try { data = JSON.parse(m ? m[0] : text); }
     catch { data = isSearch ? salvageResults(text) : salvageObject(text); }
     if (!data) return reply({ error: 'could not parse model reply', detail: String(text || '').slice(0, 300) }, 502);
+    ctx.waitUntil(limit.use());   // only answers that worked count toward the player's daily allowance
     if (cacheKey && ((Array.isArray(data.results) && data.results.length) || (isCar && (data.make || data.model)))) {
       ctx.waitUntil(caches.default.put(cacheKey, new Response(JSON.stringify(data), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=604800' } })));
     }
     return reply(data);
-  },
-};
+}
 
 
 // ---------- AI providers ----------
@@ -561,4 +578,18 @@ async function askOpenAIStyle(name, url, key, model, prompt, image, long, plainI
   const data = await res.json();
   const c = data.choices?.[0]?.message?.content;
   return Array.isArray(c) ? c.map(x => x.text || '').join('') : (c || '');
+}
+
+
+// ---------- fair-use daily limits (per internet address) ----------
+// Counts live in Cloudflare's edge cache (free, no storage writes). They are approximate, which is fine for fair use.
+const DAILY_LIMITS = { scan: 40, search: 60, car: 150 };
+async function dailyLimit(request, kind, env) {
+  const max = Number(env['LIMIT_' + kind.toUpperCase()]) || DAILY_LIMITS[kind] || 100;
+  const ip = request.headers.get('CF-Connecting-IP') || 'local';
+  const day = new Date().toISOString().slice(0, 10);
+  const key = new Request(`https://cardex-cache.local/limit/${kind}/${day}/${encodeURIComponent(ip)}`);
+  const hit = await caches.default.match(key);
+  const used = hit ? Number(await hit.text()) || 0 : 0;
+  return { over: used >= max, use: () => caches.default.put(key, new Response(String(used + 1), { headers: { 'cache-control': 'public, max-age=90000' } })) };
 }

@@ -485,22 +485,25 @@ async function b64(blob){return new Promise((ok,no)=>{const f=new FileReader();f
 async function askStream(arg,onCar){
  if(IN_CLAUDE||!BASE){const r=await ask('search',arg);(r?.results||[]).forEach(onCar);return}
  const r=await fetch(BASE+'/',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({mode:'search',query:arg.q,exclude:arg.exclude||[],stream:true})});
- if(!r.ok)throw{code:r.status===429?'rate_limited':'upstream_error'};
+ if(!r.ok)throw await failFrom(r);
  if(!(r.headers.get('content-type')||'').includes('ndjson')||!r.body){const j=await r.json();(j?.results||[]).forEach(onCar);return}
  const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
  for(;;){const {value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;
   while((i=buf.indexOf('\n'))>=0){const ln=buf.slice(0,i).trim();buf=buf.slice(i+1);if(ln){try{onCar(JSON.parse(ln))}catch(_){}}}}
  if(buf.trim()){try{onCar(JSON.parse(buf))}catch(_){}}
 }
+let lastServerMsg='';
+async function failFrom(r){let j={};try{j=await r.json()}catch(_){}lastServerMsg=j.error||'';
+ return{code:j.code==='daily_limit'?'daily_limit':r.status===429?'rate_limited':'upstream_error'}}
 async function ask(kind,arg){
  if(IN_CLAUDE){if(!sample||(kind==='scan'&&!canImg))throw{code:'no_ai'};return kind==='scan'?sample.json(SCAN(arg.hint),{images:[arg.blob]}):kind==='car'?sample.json(CAR(arg.car)):sample.json(SEARCH(arg.q,arg.exclude||[]))}
  if(!BASE)throw{code:'no_worker'};
  const body=kind==='scan'?{mode:'scan',image:await b64(arg.blob),hint:arg.hint||''}:kind==='car'?{mode:'car',car:arg.car}:{mode:'search',query:arg.q,exclude:arg.exclude||[]};
  const r=await fetch(BASE+'/',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
- if(!r.ok)throw{code:r.status===429?'rate_limited':'upstream_error'};
+ if(!r.ok)throw await failFrom(r);
  return r.json();
 }
-function errCopy(c){return({no_ai:'Scanning isn’t available here. Open Cardex in the Claude app.',no_worker:'Scanning isn’t set up yet. Add the Worker URL to config.js.',
+function errCopy(c){if(c==='daily_limit'&&lastServerMsg)return lastServerMsg;return({no_ai:'Scanning isn’t available here. Open Cardex in the Claude app.',no_worker:'Scanning isn’t set up yet. Add the Worker URL to config.js.',
  not_granted:'Cardex needs permission to use Claude. Allow it when asked, then try again.',rate_limited:'Cardex is busy right now. Try again in a bit.',
  image_rejected:'That photo couldn’t be read. Try again.',invalid_json:'That came back garbled. Try again.'})[c]||'Something went wrong. Check your connection and try again.'}
 
@@ -662,7 +665,7 @@ async function scan(hint){
    const T={toy:'That looks like a toy',screen:'That’s a photo of a screen',print:'That’s a printed picture',render:'That’s not a real photo',illustration:'That’s a drawing, not a real car',drawing:'That’s a drawing, not a real car',none:'No car spotted'};
    showMsg(T[r.kind]||'No car spotted',str(r.reason,160)||'Point at a real, full-size car.');return}
   pending=norm(r);await photos([pending]);openSheet(pending,'scan');
- }catch(e){clearShot();showMsg('Scan failed',errCopy(e&&e.code))}
+ }catch(e){clearShot();showMsg(e&&e.code==='daily_limit'?'Out of scans for today':'Scan failed',errCopy(e&&e.code))}
  finally{busy=false;$('shutter').disabled=false;$('vf').classList.remove('busy');liveLoop()}}
 
 /* ---------- detail sheet ---------- */
