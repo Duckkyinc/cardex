@@ -178,6 +178,15 @@ export default {
       return reply({ error: 'method not allowed' }, 405);
     }
 
+    // ---------- search the free government car database (NHTSA vPIC): no AI, no limits ----------
+    if (path === '/db' && request.method === 'POST') {
+      const b = await readJson();
+      const q = String(b?.query || '').trim().slice(0, 80);
+      if (!q) return reply({ matched: false });
+      try { return reply(await dbSearch(q, ctx)); }
+      catch (e) { return reply({ matched: false, error: String(e && e.message || e).slice(0, 200) }); }
+    }
+
     // ---------- AI (scan / search) ----------
     if (path !== '/' || request.method !== 'POST') return reply({ error: 'not found' }, 404);
     const body = await readJson();
@@ -386,3 +395,66 @@ async function streamSearch(env, ctx, prompts, cacheKey, cors) {
   })());
   return new Response(out.readable, { headers: { ...cors, 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' } });
 }
+
+
+// ---------- NHTSA vPIC (free US government vehicle database) ----------
+const VPIC = 'https://vpic.nhtsa.dot.gov/api/vehicles/';
+const NICK = { lambo: 'lamborghini', chevy: 'chevrolet', chev: 'chevrolet', vw: 'volkswagen', volks: 'volkswagen', beemer: 'bmw', bimmer: 'bmw', merc: 'mercedes-benz', benz: 'mercedes-benz', mercedes: 'mercedes-benz', caddy: 'cadillac', alfa: 'alfa romeo', aston: 'aston martin', rolls: 'rolls-royce', 'land rover': 'land rover', range: 'land rover', vette: 'chevrolet corvette', stang: 'ford mustang', ferarri: 'ferrari', porshe: 'porsche', lambourghini: 'lamborghini', toyta: 'toyota', mclaren: 'mclaren', gmc: 'gmc', mopar: 'dodge' };
+const JUNK = /chassis|trailer|\bllc\b|\binc\b|tank|\bbus\b|motorhome|motor home|stripped|cutaway|commercial|tractor|incomplete|\bcab\b|ambulance|hearse|limo|fire|step van|\bglider\b|\bf-?[5-9]\d0\b|\b[ef]-?[4-9]50\b|^\d{3,}$/i;
+const norm = t => t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+// Fetch from the government API, letting Cloudflare's edge cache it (keeps sub-requests low).
+async function cachedJson(url, ctx, maxAge = 2592000) {
+  const r = await fetch(url, { cf: { cacheTtl: maxAge, cacheEverything: true } });
+  if (!r.ok) throw new Error('vpic ' + r.status);
+  return r.json();
+}
+async function allMakes(ctx) {
+  const types = ['car', 'multipurpose passenger vehicle (mpv)', 'truck'];
+  const lists = await Promise.all(types.map(t => cachedJson(VPIC + 'GetMakesForVehicleType/' + encodeURIComponent(t) + '?format=json', ctx)));
+  const names = new Set();
+  lists.forEach(l => (l.Results || []).forEach(m => { if (m.MakeName && !JUNK.test(m.MakeName)) names.add(m.MakeName.trim()); }));
+  return [...names];
+}
+async function dbSearch(query, ctx) {
+  let q = norm(query);
+  for (const [k, v] of Object.entries(NICK)) if (q === k || q.startsWith(k + ' ')) { q = v + q.slice(k.length); break; }
+  const makes = await allMakes(ctx);
+  // longest make name that the query starts with ("land rover defender" -> Land Rover)
+  let make = null;
+  for (const m of makes) { const n = norm(m); if ((q === n || q.startsWith(n + ' ')) && (!make || n.length > norm(make).length)) make = m; }
+  if (!make) return { matched: false };
+  const rest = q.slice(norm(make).length).trim();
+
+  const cacheKey = new Request('https://cardex-cache.local/vpic-make/v1/' + encodeURIComponent(norm(make)));
+  let models;
+  const hit = await caches.default.match(cacheKey);
+  if (hit) models = await hit.json();
+  else {
+    const base = VPIC + 'GetModelsForMakeYear/make/' + encodeURIComponent(make);
+    const [cars, mpvs, trucks] = await Promise.all(['passenger car', 'multipurpose passenger vehicle (mpv)', 'truck'].map(t =>
+      cachedJson(base + '/vehicletype/' + encodeURIComponent(t) + '?format=json', ctx).catch(() => ({ Results: [] }))));
+    const byName = new Map();
+    const add = (list, body) => (list.Results || []).forEach(r => {
+      const name = String(r.Model_Name || '').trim();
+      if (!name || JUNK.test(name)) return;
+      if (!byName.has(name)) byName.set(name, { make: titleCase(make), model: name, body, years: [] });
+    });
+    add(cars, ''); add(mpvs, 'suv'); add(trucks, 'truck');
+    // Which years each model was sold: sample every other year (stays within the free plan's request limit).
+    const now = new Date().getFullYear() + 1, years = [];
+    for (let y = now; y >= 1981; y -= 2) years.push(y);
+    if (!years.includes(1981)) years.push(1981);
+    const perYear = await Promise.all(years.map(y => cachedJson(base + '/modelyear/' + y + '?format=json', ctx).then(j => [y, j]).catch(() => [y, { Results: [] }])));
+    for (const [y, j] of perYear) for (const r of (j.Results || [])) { const m = byName.get(String(r.Model_Name || '').trim()); if (m) m.years.push(y); }
+    models = [...byName.values()].filter(m => m.years.length).map(m => {
+      const from = Math.min(...m.years), to = Math.max(...m.years);
+      return { make: m.make, model: m.model, body: m.body, yearFrom: from === 1981 ? 1981 : from - 1, yearTo: Math.min(to, now) };
+    });
+    models.sort((a, b) => b.yearTo - a.yearTo || (b.yearTo - b.yearFrom) - (a.yearTo - a.yearFrom) || a.model.localeCompare(b.model));
+    ctx.waitUntil(caches.default.put(cacheKey, new Response(JSON.stringify(models), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=2592000' } })));
+  }
+  const words = rest ? rest.split(' ') : [];
+  const results = words.length ? models.filter(m => { const n = norm(m.model); return words.every(w => n.includes(w)); }) : models;
+  return { matched: true, make: titleCase(make), query: rest, results, source: 'NHTSA' };
+}
+function titleCase(s) { return String(s).toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase()).replace(/\bBmw\b/, 'BMW').replace(/\bGmc\b/, 'GMC').replace(/\bMini\b/, 'MINI').replace(/-Benz/, '-Benz'); }
