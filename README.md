@@ -2,8 +2,12 @@
 
 Photograph real cars and collect them. Cardex identifies the make, model and year, shows specs and an estimated price, and adds the car to your collection.
 
+- **Camera:** live viewfinder; toys, die-cast models and photos of screens are rejected.
+- **Collection:** paged grid with real car photos (from Wikipedia), filter, sort and multi-select delete.
+- **Search:** look up any car, even a vague description, and tap a result for specs and price.
+
 - **App:** a static web app (`index.html`) hosted on GitHub Pages. It installs to your home screen and your collection is saved on your phone.
-- **Scanning:** a small Cloudflare Worker (`worker/worker.js`) sends the photo to Claude. Your Anthropic API key stays in the Worker and never appears in the app.
+- **Scanning and search:** a small Cloudflare Worker (`worker/worker.js`) sends the photo to Claude. Your Anthropic API key stays in the Worker and never appears in the app.
 
 ## Setup
 
@@ -11,7 +15,7 @@ Photograph real cars and collect them. Cardex identifies the make, model and yea
 In this repo, open **Settings → Pages**. Under **Source** choose **Deploy from a branch**, pick `main` and `/ (root)`, and save. The site will be at `https://duckkyinc.github.io/cardex/`.
 
 ### 2. Get an Anthropic API key
-Sign in at [console.anthropic.com](https://console.anthropic.com), add credit, and create an API key. Set a monthly spend limit there too. Each scan costs about a cent.
+Sign in at [console.anthropic.com](https://console.anthropic.com), add credit, and create an API key. Set a monthly spend limit there too. Each scan or search costs about a cent.
 
 ### 3. Deploy the Worker
 Use the Cloudflare dashboard (free account):
