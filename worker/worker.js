@@ -505,11 +505,15 @@ Reply with JSON only: {"models":[{"model":"name","from":year,"to":year,"body":"c
 }
 // Every version of each model (generations plus notable variants), made once by the free AI and kept for 30 days.
 async function versionBatch(env, make, batch) {
-  const prompt = `List every version of these ${make} models: each generation plus its notable variants (performance, special and limited editions, Spyder/Roadster versions). Up to 8 per model, oldest first. Real production cars only.
+  const prompt = `You are a car historian. For each ${make} model below, list its versions: every generation, plus well-known variants sold to the public (for example performance, lightweight, open-top or anniversary versions). Up to 8 per model, oldest first.
+Rules: use the real names enthusiasts use (generation codes or official variant names). Never put years, engine sizes, colours or made-up names in a version name. Skip one-off customs and generic "Limited/Special Edition" packages. If you are not sure about a model's versions, give just one line for it with the model name.
 Models (years sold): ${batch.map(m => `${m.model} ${m.yearFrom || '?'}-${m.yearTo || '?'}`).join('; ')}
-Reply with one line per version and nothing else, in this form:
+Reply only with lines in this form, nothing else:
 Model | Full version name | first year | last year`;
-  const text = await Promise.race([askChain(env, prompt, null, true), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 22000))]);
+  const ask = env.AI && !env.GEMINI_API_KEY && !env.ANTHROPIC_API_KEY
+    ? env.AI.run(STREAM_MODEL, { messages: [{ role: 'user', content: prompt }], max_tokens: 2500, temperature: 0.1 }).then(aiText)
+    : askChain(env, prompt, null, true);
+  const text = await Promise.race([ask, new Promise((_, no) => setTimeout(() => no(new Error('slow')), 25000))]);
   const now = new Date().getFullYear() + 1, byKey = new Map(batch.map(m => [norm(m.model), m])), out = new Map();
   for (const line of String(text).split('\n')) {
     const p = line.replace(/^[\s*\-\d.)]+/, '').split('|').map(x => x.trim().replace(/\*+/g, ''));
@@ -517,6 +521,8 @@ Model | Full version name | first year | last year`;
     const m = byKey.get(norm(p[0])); if (!m) continue;
     let name = p[1].slice(0, 48); const from = parseInt(p[2]) || 0, to = /present|today|now|current/i.test(p[3]) ? now - 1 : parseInt(p[3]) || from;
     if (!name || from < 1885 || from > now || to < from || to > now) continue;
+    name = name.replace(/\s*[-–]\s*$/, '').replace(/\s+\d$/, '').trim();
+    if (/\b(19|20)\d\d\b|\d\.\d\s*-?\s*l\b|\bversion \d|prototip|prototype|concept|factory model|\b(limited|special|classic|commemorative|dedicated|luxury|grand|1st|first|launch|latin american)\s+edition\b|^\w+ (limited|special|classic)$/i.test(name)) continue;
     if (!norm(name).includes(norm(m.model).split(' ')[0])) name = m.model + ' ' + name;
     const list = out.get(m) || []; if (list.length < 8 && !list.some(v => norm(v.model) === norm(name))) list.push({ ...m, model: name, base: m.model, yearFrom: from, yearTo: to, extra: undefined });
     out.set(m, list);
@@ -524,7 +530,7 @@ Model | Full version name | first year | last year`;
   return out;
 }
 async function withVersions(env, ctx, make, models, cacheId) {
-  const key = new Request('https://cardex-cache.local/vers/v1/' + encodeURIComponent(cacheId));
+  const key = new Request('https://cardex-cache.local/vers/v2/' + encodeURIComponent(cacheId));
   const hit = await caches.default.match(key);
   if (hit) return hit.json();
   const use = models.slice(0, 120), batches = [];
