@@ -32,7 +32,8 @@ Return up to 30 real production cars that match, best matches first, one entry p
 - If it is a description, list the cars that best fit it.${exclude.length ? `\nDo NOT include any of these, they are already shown: ${exclude.slice(0, 80).join('; ')}.` : ''}
 year = one model year (a single number as a string). paint = the car's most iconic colour. value = typical current US market value in USD in average condition. msrpNew = original US base price in USD.
 Reply ONLY one JSON object: {"results":[${LIST_FIELDS}, ...]}`;
-const SEARCH_LINES = (q, exclude = []) => SEARCH(q, exclude).replace(/Reply ONLY one JSON object:[\s\S]*$/, `Reply with one JSON object per line, one car per line, nothing else (no array, no list markers, no extra text). Each line has this shape: ${LIST_FIELDS}`);
+const ROW_FIELDS = `{"make":string,"model":string,"year":"YYYY","trim":string,"body":"sedan|coupe|hatchback|suv|truck|van|convertible|supercar|wagon","paint":"#rrggbb","value":number}`;
+const SEARCH_LINES = (q, exclude = [], era = '') => SEARCH(q, exclude).replace(/Reply ONLY one JSON object:[\s\S]*$/, `${era ? era + '\n' : ''}Reply with one compact JSON object per line, one car per line, nothing else (no array, no list markers, no extra text, no spaces). Each line: ${ROW_FIELDS}`).replace('Return up to 30 real production cars', 'Return up to 18 real production cars');
 const CAR = c => `You are the car encyclopedia of Cardex. Give full details for this car: ${[c.year, c.make, c.model, c.trim].filter(Boolean).join(' ').slice(0, 120)}.
 Reply ONLY one JSON object in this shape: ${FIELDS}
 ${RULES}`;
@@ -189,7 +190,7 @@ export default {
       if (!q) return reply({ error: 'empty query' }, 400);
       const exclude = Array.isArray(body.exclude) ? body.exclude.filter(x => typeof x === 'string').map(x => x.slice(0, 60)) : [];
       prompt = SEARCH(q, exclude);
-      cacheId = 'search4?q=' + encodeURIComponent(q.toLowerCase().replace(/\s+/g, ' ')) + '&page=' + Math.ceil(exclude.length / 20);
+      cacheId = 'search5?q=' + encodeURIComponent(q.toLowerCase().replace(/\s+/g, ' ')) + '&page=' + Math.ceil(exclude.length / 20);
     } else if (isCar) {
       const c = body.car && typeof body.car === 'object' ? body.car : {};
       const car = { make: String(c.make || '').slice(0, 40), model: String(c.model || '').slice(0, 60), year: String(c.year || '').slice(0, 10), trim: String(c.trim || '').slice(0, 40) };
@@ -210,7 +211,8 @@ export default {
     // Stream search results line by line with the free AI so cars appear as soon as each one is written.
     if (isSearch && body.stream && !env.ANTHROPIC_API_KEY && env.AI) {
       const exclude = Array.isArray(body.exclude) ? body.exclude.filter(x => typeof x === 'string').map(x => x.slice(0, 60)) : [];
-      try { return await streamSearch(env, ctx, SEARCH_LINES(body.query.trim(), exclude), cacheKey, cors); }
+      const q = body.query.trim();
+      try { return await streamSearch(env, ctx, [SEARCH_LINES(q, exclude, 'For this reply, only include cars with a model year of 2000 or newer.'), SEARCH_LINES(q, exclude, 'For this reply, only include cars with a model year before 2000. If there are none, reply with nothing.')], cacheKey, cors); }
       catch (e) { if (e && e.status === 429) return reply({ error: 'Cardex is busy right now. Try again later.' }, 429); /* fall through to the normal path */ }
     }
     let text;
@@ -331,23 +333,29 @@ function salvageObject(text) {
 
 // ---------- streaming search ----------
 const STREAM_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
-async function streamSearch(env, ctx, prompt, cacheKey, cors) {
-  let src;
-  try { src = await env.AI.run(STREAM_MODEL, { messages: [{ role: 'user', content: prompt }], max_tokens: 2400, temperature: 0.3, stream: true }); }
+async function streamSearch(env, ctx, prompts, cacheKey, cors) {
+  const start = p => env.AI.run(STREAM_MODEL, { messages: [{ role: 'user', content: p }], max_tokens: 1600, temperature: 0.3, stream: true });
+  let sources;
+  try { sources = await Promise.all(prompts.map(start)); }
   catch (e) { const msg = String(e && e.message || e); if (/neuron|daily|limit|quota|capacity|429/i.test(msg)) throw Object.assign(new Error(msg), { status: 429 }); throw e; }
-  const enc = new TextEncoder(), dec = new TextDecoder();
-  const cars = [];
-  let sse = '', line = '';
+  const enc = new TextEncoder();
+  const cars = [], seen = new Set();
   const out = new TransformStream();
   const writer = out.writable.getWriter();
-  const emit = async raw => {
+  let writing = Promise.resolve();
+  const emit = raw => {
     const t = raw.trim().replace(/^[-*\d.)\s]+(?=\{)/, '').replace(/,$/, '');
     if (!t.startsWith('{')) return;
     const o = tryParse(t);
-    if (o && (o.make || o.model)) { cars.push(o); await writer.write(enc.encode(JSON.stringify(o) + '\n')); }
+    if (!o || !(o.make || o.model)) return;
+    const k = `${o.year} ${o.make} ${o.model}`.toLowerCase();
+    if (seen.has(k)) return;
+    seen.add(k); cars.push(o);
+    writing = writing.then(() => writer.write(enc.encode(JSON.stringify(o) + '\n'))).catch(() => {});
   };
-  ctx.waitUntil((async () => {
-    const reader = src.getReader();
+  const pump = async src => {
+    const reader = src.getReader(), dec = new TextDecoder();
+    let sse = '', line = '';
     try {
       for (;;) {
         const { value, done } = await reader.read();
@@ -362,11 +370,17 @@ async function streamSearch(env, ctx, prompt, cacheKey, cors) {
           try { const j = JSON.parse(d); chunk = j.response ?? j.choices?.[0]?.delta?.content ?? ''; } catch { continue; }
           line += chunk;
           let nl;
-          while ((nl = line.indexOf('\n')) >= 0) { await emit(line.slice(0, nl)); line = line.slice(nl + 1); }
+          while ((nl = line.indexOf('\n')) >= 0) { emit(line.slice(0, nl)); line = line.slice(nl + 1); }
+          // a model may put two objects on one line: split on "}{"
+          if (line.includes('}{')) { const parts = line.split(/\}\s*\{/); line = '{' + parts.pop(); parts.forEach((p2, i) => emit((i ? '{' : '') + p2 + '}')); }
         }
       }
-      if (line) await emit(line);
+      if (line) emit(line);
     } catch {}
+  };
+  ctx.waitUntil((async () => {
+    await Promise.all(sources.map(pump));
+    await writing;
     try { await writer.close(); } catch {}
     if (cacheKey && cars.length >= 3) await caches.default.put(cacheKey, new Response(JSON.stringify({ results: cars }), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=604800' } }));
   })());

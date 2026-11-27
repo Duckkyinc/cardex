@@ -109,6 +109,9 @@ button{cursor:pointer;background:none;border:0;padding:0;touch-action:manipulati
 .sload{display:flex;align-items:center;gap:10px;margin:0 0 4px;color:var(--mute);font-size:14px}
 .sload i{width:16px;height:16px;border-radius:50%;border:2.5px solid var(--line);border-top-color:var(--acctxt);animation:spin .8s linear infinite;flex:none}
 @keyframes spin{to{transform:rotate(360deg)}}
+.sbar{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 10px;padding:0 16px}.sbar::-webkit-scrollbar{display:none}
+.sbar .field{flex:none;width:auto;min-height:42px;font-size:15px;padding:0 10px}
+.sbar .field.on{border-color:var(--acctxt);color:var(--acctxt)}
 .more{min-height:48px;width:100%;margin-top:4px}
 .sk{background:var(--panel);border:1px solid var(--line);border-radius:16px;aspect-ratio:4/4.3;animation:pl 1.2s ease-in-out infinite alternate}
 @keyframes pl{to{opacity:.45}}
@@ -277,6 +280,13 @@ dialog.viewer::backdrop{background:#000}
   </form>
   <div class="sugs" id="sugs"></div>
   <p class="err hide" id="sErr"></p>
+  <div class="sbar hide" id="sBar">
+    <select class="field" id="sSort" aria-label="Sort results"><option value="best">Best match</option><option value="priceDesc">Price: high to low</option><option value="priceAsc">Price: low to high</option><option value="new">Newest first</option><option value="old">Oldest first</option><option value="rare">Rarest first</option><option value="az">A–Z</option></select>
+    <select class="field" id="sEra" aria-label="Filter by decade"><option value="">Any year</option><option value="2020">2020s</option><option value="2010">2010s</option><option value="2000">2000s</option><option value="1990">1990s</option><option value="1980">1980s</option><option value="1970">1970s</option><option value="1960">1960s</option><option value="0">Before 1960</option></select>
+    <select class="field" id="sBody" aria-label="Filter by body type"><option value="">Any type</option><option value="sedan">Sedan</option><option value="coupe">Coupe</option><option value="hatchback">Hatchback</option><option value="suv">SUV</option><option value="truck">Truck</option><option value="van">Van</option><option value="convertible">Convertible</option><option value="supercar">Supercar</option><option value="wagon">Wagon</option></select>
+    <select class="field" id="sPrice" aria-label="Filter by price"><option value="">Any price</option><option value="0-20000">Under $20k</option><option value="20000-50000">$20k–$50k</option><option value="50000-150000">$50k–$150k</option><option value="150000-1000000">$150k–$1M</option><option value="1000000-1e12">$1M+</option></select>
+  </div>
+  <p class="note hide" id="sShown" style="margin:0 0 10px"></p>
   <div class="grid" id="sGrid"></div>
   <div id="uList" class="ulist"></div>
   </div>
@@ -717,7 +727,8 @@ async function runSearch(){
  $('sErr').classList.add('hide');$('sGrid').innerHTML='<p class="sload" id="sLoad" style="grid-column:1/-1"><i></i><span>Looking up cars…</span></p>'+Array(6).fill('<div class="sk"></div>').join('');
  const steps=['Looking up cars…','Finding the closest matches…','Checking specs and prices…','Almost there…'];let si=0;clearInterval(runSearch.t);
  runSearch.t=setInterval(()=>{const el=$('sLoad');if(!el||me!==sCtl){clearInterval(runSearch.t);return}si=Math.min(si+1,steps.length-1);el.querySelector('span').textContent=steps[si]},3500);
- results=[];lastQ=q;
+ results=[];lastQ=q;$('sBar').classList.add('hide');$('sShown').classList.add('hide');
+ ['sEra','sBody','sPrice'].forEach(id=>$(id).value='');$('sSort').value='best';
  const seen=new Set(),feed=streamFeed(me);
  try{
   await askStream({q},raw=>{if(me!==sCtl)return;const c=norm(raw);if(!(c.make||c.model))return;const k=carId(c);if(seen.has(k))return;seen.add(k);feed.push(c)});
@@ -725,6 +736,25 @@ async function runSearch(){
   if(!results.length){$('sGrid').innerHTML='<div class="empty" style="grid-column:1/-1">No cars found. Try different words.</div>';return}
   finishResults();
  }catch(e){if(me!==sCtl)return;clearInterval(runSearch.t);if(results.length){drawResults();return}$('sGrid').innerHTML='';$('sErr').textContent=errCopy(e&&e.code);$('sErr').classList.remove('hide')}}
+// Sort and filter search results (runs on the cars already found; no new AI call).
+const sView=()=>({sort:$('sSort').value,era:$('sEra').value,body:$('sBody').value,price:$('sPrice').value});
+const viewActive=()=>{const v=sView();return v.sort!=='best'||v.era||v.body||v.price};
+function viewList(){const v=sView();let list=results.map((c,i)=>({c,i}));
+ if(v.era!==''){const d=+v.era;list=list.filter(({c})=>{const y=parseInt(c.year)||0;return d===0?y>0&&y<1960:y>=d&&y<d+10})}
+ if(v.body)list=list.filter(({c})=>c.body===v.body);
+ if(v.price){const [lo,hi]=v.price.split('-').map(Number);list=list.filter(({c})=>(c.value||0)>=lo&&(c.value||0)<hi)}
+ const y=c=>parseInt(c.year)||0,val=c=>c.value||0;
+ const S={priceDesc:(a,b)=>val(b.c)-val(a.c),priceAsc:(a,b)=>val(a.c)-val(b.c),new:(a,b)=>y(b.c)-y(a.c),old:(a,b)=>y(a.c)-y(b.c),
+  rare:(a,b)=>RANK[rarOf(b.c)]-RANK[rarOf(a.c)]||val(b.c)-val(a.c),az:(a,b)=>nameOf(a.c).localeCompare(nameOf(b.c))}[v.sort];
+ if(S)list.sort(S);return list}
+function renderSearch(loading){
+ const g=$('sGrid'),list=viewList();
+ ['sSort','sEra','sBody','sPrice'].forEach(id=>$(id).classList.toggle('on',id==='sSort'?$(id).value!=='best':!!$(id).value));
+ $('sShown').textContent=viewActive()?`Showing ${list.length} of ${results.length} cars`:'';$('sShown').classList.toggle('hide',!viewActive());
+ g.innerHTML=list.map(({c,i},n)=>card(c,i,false,n<4)).join('')+(loading?Array(4).fill('<div class="sk"></div>').join(''):'')+
+  (!list.length&&!loading?'<div class="empty" style="grid-column:1/-1">No cars match these filters.</div>':'');
+ if(!loading)finishResults()}
+['sSort','sEra','sBody','sPrice'].forEach(id=>$(id).addEventListener('change',()=>renderSearch(!!document.querySelector('#sGrid .sk'))));
 // Shows streamed cars in groups (no flicker): new cards are appended, existing ones are left alone,
 // and each group's photos are filled in place once found.
 function streamFeed(me,startEmpty=true){
@@ -732,17 +762,18 @@ function streamFeed(me,startEmpty=true){
  const grid=$('sGrid');
  const ensureSk=()=>{if(!grid.querySelector('.sk'))grid.insertAdjacentHTML('beforeend',Array(4).fill('<div class="sk"></div>').join(''))};
  const flush=async()=>{clearTimeout(timer);timer=0;if(me!==sCtl||!pending.length)return;const batch=pending;pending=[];
-  if(first&&startEmpty){clearInterval(runSearch.t);grid.innerHTML='';first=false}
+  if(first&&startEmpty){clearInterval(runSearch.t);grid.innerHTML='';$('sBar').classList.remove('hide')}first=false;
   grid.querySelector('#sMore')?.remove();
+  if(viewActive()){batch.forEach(c=>results.push(c));renderSearch(true);await photos(batch);if(me===sCtl)renderSearch(true);return}
   const html=batch.map(c=>{results.push(c);return card(c,results.length-1,false,results.length<=4)}).join('');
   const sk=grid.querySelector('.sk');sk?sk.insertAdjacentHTML('beforebegin',html):grid.insertAdjacentHTML('beforeend',html);ensureSk();
   await photos(batch);if(me!==sCtl)return;
   batch.forEach(c=>{if(!c.img)return;const i=results.indexOf(c),el=grid.querySelector(`.card[data-i="${i}"] .cv`);if(el)el.outerHTML=cover(c,false,i<4)})};
- return{push(c){pending.push(c);if(pending.length>=4)flush();else if(!timer)timer=setTimeout(flush,900)},
+ return{push(c){pending.push(c);const need=first&&startEmpty?2:4;if(pending.length>=need)flush();else if(!timer)timer=setTimeout(flush,first?450:700)},
   async done(){await flush()}}}
-function finishResults(){const g=$('sGrid');g.querySelectorAll('.sk').forEach(x=>x.remove());g.querySelector('#sMore')?.remove();
+function finishResults(){const g=$('sGrid');if(viewActive()&&g.querySelector('.sk')){renderSearch(false);return}g.querySelectorAll('.sk').forEach(x=>x.remove());g.querySelector('#sMore')?.remove();
  if(results.length>=8)g.insertAdjacentHTML('beforeend',`<button class="btn g more" id="sMore" style="grid-column:1/-1">Show more</button>`)}
-function drawResults(loading){$('sGrid').innerHTML=results.map((c,i)=>card(c,i,false,i<4)).join('')+(loading?'<div class="sk"></div>':results.length>=8?`<button class="btn g more" id="sMore" style="grid-column:1/-1">Show more</button>`:'')}
+function drawResults(loading){renderSearch(loading)}
 let lastQ='';
 const carId=c=>`${c.year} ${c.make} ${c.model}`.toLowerCase().replace(/\s+/g,' ').trim();
 function dedupe(list){const seen=new Set();return list.filter(c=>{const k=carId(c);if(seen.has(k))return false;seen.add(k);return true})}
