@@ -106,6 +106,9 @@ button{cursor:pointer;background:none;border:0;padding:0;touch-action:manipulati
 .sform{display:flex;gap:8px;margin-bottom:12px}.sform .field{flex:1}
 .sugs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 16px;padding:0 16px}.sugs::-webkit-scrollbar{display:none}
 .sugs button{flex:none;white-space:nowrap;border:1.5px solid var(--line);border-radius:999px;padding:0 14px;min-height:40px;font-size:14px;background:var(--panel)}
+.sload{display:flex;align-items:center;gap:10px;margin:0 0 4px;color:var(--mute);font-size:14px}
+.sload i{width:16px;height:16px;border-radius:50%;border:2.5px solid var(--line);border-top-color:var(--acctxt);animation:spin .8s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
 .sk{background:var(--panel);border:1px solid var(--line);border-radius:16px;aspect-ratio:4/4.3;animation:pl 1.2s ease-in-out infinite alternate}
 @keyframes pl{to{opacity:.45}}
 .note{font-size:13px;color:var(--mute)}
@@ -660,12 +663,14 @@ $('sSeg').classList.toggle('hide',IN_CLAUDE||!BASE);
 let sCtl=0;
 async function runSearch(){
  const q=$('sq').value.trim();if(!q)return;$('sq').blur();const me=++sCtl;
- $('sErr').classList.add('hide');$('sGrid').innerHTML=Array(6).fill('<div class="sk"></div>').join('');
+ $('sErr').classList.add('hide');$('sGrid').innerHTML='<p class="sload" id="sLoad" style="grid-column:1/-1"><i></i><span>Looking up cars…</span></p>'+Array(6).fill('<div class="sk"></div>').join('');
+ const steps=['Looking up cars…','Finding the closest matches…','Checking specs and prices…','Almost there…'];let si=0;clearInterval(runSearch.t);
+ runSearch.t=setInterval(()=>{const el=$('sLoad');if(!el||me!==sCtl){clearInterval(runSearch.t);return}si=Math.min(si+1,steps.length-1);el.querySelector('span').textContent=steps[si]},3500);
  try{const r=await ask('search',{q});if(me!==sCtl)return;
   results=(Array.isArray(r?.results)?r.results:Array.isArray(r)?r:[]).slice(0,8).map(norm).filter(c=>c.make||c.model);
-  if(!results.length){$('sGrid').innerHTML='<div class="empty" style="grid-column:1/-1">No cars found. Try different words.</div>';return}
-  drawResults();await photos(results);if(me===sCtl)drawResults();
- }catch(e){if(me!==sCtl)return;$('sGrid').innerHTML='';$('sErr').textContent=errCopy(e&&e.code);$('sErr').classList.remove('hide')}}
+  if(!results.length){clearInterval(runSearch.t);$('sGrid').innerHTML='<div class="empty" style="grid-column:1/-1">No cars found. Try different words.</div>';return}
+  clearInterval(runSearch.t);drawResults();await photos(results);if(me===sCtl)drawResults();
+ }catch(e){if(me!==sCtl)return;clearInterval(runSearch.t);$('sGrid').innerHTML='';$('sErr').textContent=errCopy(e&&e.code);$('sErr').classList.remove('hide')}}
 function drawResults(){$('sGrid').innerHTML=results.map((c,i)=>card(c,i,false,i<4)).join('')}
 $('sGrid').addEventListener('click',e=>{const b=e.target.closest('.card');if(!b)return;const c=results[+b.dataset.i];if(c)openSheet(c,'search')});
 
