@@ -673,15 +673,19 @@ async function loadFull(c){
  let f=fullCache.get(k);if(!f){f=ask('car',{car:{make:c.make,model:c.model,year:c.year,trim:c.trim}}).then(r=>r&&typeof r==='object'?r:null).catch(()=>null);fullCache.set(k,f)}
  const r=await f;if(!r){fullCache.delete(k);$('hNote').textContent=sheetCar===c?'Couldn’t load full specs. Try again later.':$('hNote').textContent;return}
  const n=norm({...r,make:c.make,model:c.model,year:c.year||r.year,paint:c.paint,value:c.value||r.value,msrpNew:c.msrpNew||r.msrpNew});
- ['trim','engine','hp','drivetrain','topSpeed','zeroTo60','origin','fact','color'].forEach(x=>{if(!c[x]&&n[x])c[x]=n[x]});
- if(sheetCar===c&&$('sheet').open){$('hSpec').innerHTML=specRows(c);$('hFact').textContent=c.fact||'';$('hFact').classList.toggle('hide',!c.fact);$('hYear').textContent=[c.year,c.trim].filter(Boolean).join(' · ');if($('hNote').textContent==='Loading specs…')$('hNote').textContent=owns(c)?'✓ Already in your collection':''}}
+ ['trim','engine','hp','drivetrain','topSpeed','zeroTo60','origin','fact','color','body','paint'].forEach(x=>{if((!c[x]||(c.db&&(x==='paint'||x==='body')))&&n[x])c[x]=n[x]});
+ if(!c.value&&n.value){c.value=n.value;c.rarity=tierOf(n.value)}if(!c.msrpNew&&n.msrpNew)c.msrpNew=n.msrpNew;
+ if(c.db){const i=results.indexOf(c),el=document.querySelector(`#sGrid .card[data-i="${i}"]`);if(el)el.outerHTML=card(c,i,false,false)}
+ if(sheetCar===c&&$('sheet').open){const r2=rarOf(c);$('hRare').textContent=r2;$('hRare').style.background=r2==='divine'?'':`var(--${r2}-bg)`;$('hRare').style.color=`var(--${r2}-ink)`;
+  $('hVal').textContent=money(c.value);$('hMsrp').textContent=money(c.msrpNew);$('hTier').textContent=tierNote(r2);$('hHero').style.setProperty('--rbc',`var(--${r2})`)}
+ if(sheetCar===c&&$('sheet').open){$('hSpec').innerHTML=specRows(c);$('hFact').textContent=c.fact||'';$('hFact').classList.toggle('hide',!c.fact);if(!c.db)$('hYear').textContent=[c.year,c.trim].filter(Boolean).join(' · ');if($('hNote').textContent==='Loading specs…')$('hNote').textContent=owns(c)?'✓ Already in your collection':''}}
 function openSheet(c,mode){
  sheetCar=c;const shot=mode==='col'&&okData(c.photo);
  const when=c.ts?new Date(c.ts).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}):'';
  $('hHero').outerHTML=shot?`<button class="myshot" id="hHero" aria-label="View your photo full screen"><img src="${c.photo}" alt="Your photo of this car"><span class="tag">Your catch${when?' · '+esc(when):''}</span><span class="exp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></span></button>`
   :cover(c,true).replace('class="cv"','class="cv" id="hHero"');
  if(shot)$('hHero').onclick=()=>{$('vImg').src=c.photo;$('vCap').textContent=nameOf(c)+(when?' · caught '+when:'')+(c.loc?' · pinned on your map':'');$('viewer').showModal()};
- $('hName').textContent=nameOf(c);$('hYear').textContent=[c.year,c.trim].filter(Boolean).join(' · ');
+ $('hName').textContent=nameOf(c);$('hYear').textContent=c.db&&c.yearFrom?`Made ${c.yearFrom}–${c.yearTo>=new Date().getFullYear()?'today':c.yearTo}`:[c.year,c.trim].filter(Boolean).join(' · ');
  const r=rarOf(c);$('hHero').style.setProperty('--rbc',`var(--${r})`);$('hHero').classList.toggle('holo-b',r==='divine');$('hRare').classList.toggle('holo-f',r==='divine');$('hTier').textContent=tierNote(r);$('hRare').textContent=r;$('hRare').style.background=r==='divine'?'':`var(--${r}-bg)`;$('hRare').style.color=`var(--${r}-ink)`;
  $('hVal').textContent=money(c.value);$('hMsrp').textContent=money(c.msrpNew);$('hSpec').innerHTML=specRows(c);
  $('hFact').textContent=c.fact||'';$('hFact').classList.toggle('hide',!c.fact);
@@ -715,8 +719,8 @@ $('fix').addEventListener('submit',e=>{e.preventDefault();const h=$('fixIn').val
 /* ---------- collection: paged grid, multi-select delete ---------- */
 const SORTS={new:(a,b)=>(b.ts||0)-(a.ts||0),value:(a,b)=>(b.value||0)-(a.value||0),rarity:(a,b)=>RANK[rarOf(b)]-RANK[rarOf(a)]||(b.value||0)-(a.value||0),
  year:(a,b)=>(parseInt(b.year)||0)-(parseInt(a.year)||0),name:(a,b)=>nameOf(a).localeCompare(nameOf(b))};
-function card(c,i,selMode,eager){const r=rarOf(c);return`<button class="card${selMode&&sel.has(c.id)?' on':''}${r==='divine'?' holo-b':''}" data-i="${i}" style="--rbc:var(--${r})">${selMode?'<span class="tick">✓</span>':''}${cover(c,false,eager)}
- <div class="bd"><h4>${esc(nameOf(c))}</h4><div class="mt"><span><i class="dot${r==='divine'?' holo-f':''}"${r==='divine'?'':` style="background:var(--${r}-bg)"`}></i>${esc(c.year)}</span><b>${esc(short(c.value))}</b></div></div></button>`}
+function card(c,i,selMode,eager){const r=rarOf(c),unk=c.db&&!c.value;return`<button class="card${selMode&&sel.has(c.id)?' on':''}${r==='divine'?' holo-b':''}" data-i="${i}" style="--rbc:${unk?'var(--line)':`var(--${r})`}">${selMode?'<span class="tick">✓</span>':''}${cover(c,false,eager)}
+ <div class="bd"><h4>${esc(nameOf(c))}</h4><div class="mt"><span><i class="dot${r==='divine'?' holo-f':''}"${r==='divine'?'':` style="background:${unk?'var(--line)':`var(--${r}-bg)`}"`}></i>${esc(c.yearFrom&&c.yearTo&&c.yearFrom!==c.yearTo?`${c.yearFrom}–${c.yearTo>=new Date().getFullYear()?'now':c.yearTo}`:c.year)}</span><b>${unk?'':esc(short(c.value))}</b></div></div></button>`}
 let view=[];
 function renderCol(){
  if(typeof drawPins==='function'&&tab==='map')drawPins();
@@ -745,19 +749,43 @@ $('selDel').onclick=async()=>{const b=$('selDel');if(!sel.size)return;if(!b.data
  b.disabled=true;const n=sel.size;try{await removeIds([...sel]);toast(`Deleted ${n} car${n>1?'s':''}`)}catch(_){toast('Couldn’t delete them all. Try again.')}setSelect(false)};
 
 /* ---------- search ---------- */
-const SUGS=['Lambo','Ford Mustang','90s Japanese sports car','Cheap first car','Fastest electric car','Classic VW'];
+const SUGS=["Lambo","Ford Mustang","Porsche","Toyota","Tesla","Chevy","BMW M"];
 $('sugs').innerHTML=SUGS.map(s=>`<button type="button">${esc(s)}</button>`).join('');
 $('sugs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('sq').value=b.textContent;runSearch()});
 $('sform').addEventListener('submit',e=>{e.preventDefault();sMode==='players'?findPlayers():runSearch()});
 $('sSeg').classList.toggle('hide',IN_CLAUDE||!BASE);
 let sCtl=0;
+let dbMode=false,dbAll=[],dbShown=0;
+const DB_PAGE=24;
+const tidy=n=>/^[A-Z0-9 -]{4,}$/.test(n)&&/[A-Z]{4}/.test(n)?n.toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase()):n;
+async function dbSearch(q){
+ if(IN_CLAUDE||!BASE)return null;
+ try{const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);
+  const r=await fetch(BASE+'/db',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({query:q}),signal:c.signal}).then(r=>r.json()).finally(()=>clearTimeout(t));
+  if(!r||!r.matched||!Array.isArray(r.results)||!r.results.length)return null;
+  return r.results.map(m=>({make:String(m.make||''),model:tidy(String(m.model||'')),year:String(m.yearTo||''),yearFrom:+m.yearFrom||0,yearTo:+m.yearTo||0,
+   body:['suv','truck'].includes(m.body)?m.body:'sedan',paint:'#8a8f98',wiki:'',db:true,trim:''}))}catch(_){return null}}
+function showDb(list,me){
+ dbMode=true;dbAll=list;results=[];dbShown=0;$('sGrid').innerHTML='';
+ $('sBar').classList.remove('hide');setDbControls(true);moreDb(me)}
+async function moreDb(me){
+ const add=dbAll.slice(dbShown,dbShown+DB_PAGE);dbShown+=add.length;add.forEach(c=>results.push(c));
+ renderSearch(false);await photos(add);if(me===sCtl)renderSearch(false)}
+function setDbControls(on){
+ // The database has no prices or body styles for every car, so those filters hide here.
+ $('sPrice').classList.toggle('hide',on);$('sBody').classList.toggle('hide',on);
+ [...$('sSort').options].forEach(o=>{if(/price|rare/i.test(o.value))o.hidden=on})}
 async function runSearch(){
  const q=$('sq').value.trim();if(!q)return;$('sq').blur();const me=++sCtl;
  $('sErr').classList.add('hide');$('sGrid').innerHTML='<p class="sload" id="sLoad" style="grid-column:1/-1"><i></i><span>Looking up cars…</span></p>'+Array(6).fill('<div class="sk"></div>').join('');
  const steps=['Looking up cars…','Finding the closest matches…','Checking specs and prices…','Almost there…'];let si=0;clearInterval(runSearch.t);
  runSearch.t=setInterval(()=>{const el=$('sLoad');if(!el||me!==sCtl){clearInterval(runSearch.t);return}si=Math.min(si+1,steps.length-1);el.querySelector('span').textContent=steps[si]},3500);
- results=[];lastQ=q;$('sBar').classList.add('hide');$('sShown').classList.add('hide');
+ results=[];lastQ=q;dbMode=false;dbAll=[];$('sBar').classList.add('hide');$('sShown').classList.add('hide');
  ['sEra','sBody','sPrice'].forEach(id=>$(id).value='');$('sSort').value='best';
+ // Brands and models come from the free government database (no AI, no limit). Anything else falls back to AI.
+ const db=await dbSearch(q);if(me!==sCtl)return;
+ if(db){clearInterval(runSearch.t);showDb(db,me);return}
+ setDbControls(false);
  const seen=new Set(),feed=streamFeed(me);
  try{
   await askStream({q},raw=>{if(me!==sCtl)return;const c=norm(raw);if(!(c.make||c.model))return;const k=carId(c);if(seen.has(k))return;seen.add(k);feed.push(c)});
@@ -769,10 +797,10 @@ async function runSearch(){
 const sView=()=>({sort:$('sSort').value,era:$('sEra').value,body:$('sBody').value,price:$('sPrice').value});
 const viewActive=()=>{const v=sView();return v.sort!=='best'||v.era||v.body||v.price};
 function viewList(){const v=sView();let list=results.map((c,i)=>({c,i}));
- if(v.era!==''){const d=+v.era;list=list.filter(({c})=>{const y=parseInt(c.year)||0;return d===0?y>0&&y<1960:y>=d&&y<d+10})}
+ if(v.era!==''){const d=+v.era,lo=d===0?0:d,hi=d===0?1959:d+9;list=list.filter(({c})=>{const a=c.yearFrom||parseInt(c.year)||0,b=c.yearTo||parseInt(c.year)||0;return a&&b>=lo&&a<=hi})}
  if(v.body)list=list.filter(({c})=>c.body===v.body);
  if(v.price){const [lo,hi]=v.price.split('-').map(Number);list=list.filter(({c})=>(c.value||0)>=lo&&(c.value||0)<hi)}
- const y=c=>parseInt(c.year)||0,val=c=>c.value||0;
+ const y=c=>c.yearTo||parseInt(c.year)||0,val=c=>c.value||0;
  const S={priceDesc:(a,b)=>val(b.c)-val(a.c),priceAsc:(a,b)=>val(a.c)-val(b.c),new:(a,b)=>y(b.c)-y(a.c),old:(a,b)=>y(a.c)-y(b.c),
   rare:(a,b)=>RANK[rarOf(b.c)]-RANK[rarOf(a.c)]||val(b.c)-val(a.c),az:(a,b)=>nameOf(a.c).localeCompare(nameOf(b.c))}[v.sort];
  if(S)list.sort(S);return list}
@@ -801,6 +829,8 @@ function streamFeed(me,startEmpty=true){
  return{push(c){pending.push(c);const need=first&&startEmpty?2:4;if(pending.length>=need)flush();else if(!timer)timer=setTimeout(flush,first?450:700)},
   async done(){await flush()}}}
 function finishResults(){const g=$('sGrid');if(viewActive()&&g.querySelector('.sk')){renderSearch(false);return}g.querySelectorAll('.sk').forEach(x=>x.remove());g.querySelector('#sMore')?.remove();
+ if(dbMode){if(dbShown<dbAll.length)g.insertAdjacentHTML('beforeend',`<button class="btn g more" id="sMore" style="grid-column:1/-1">Show more (${dbAll.length-dbShown} more)</button>`);
+  if(!g.querySelector('.dbsrc'))g.insertAdjacentHTML('beforeend','<p class="note dbsrc" style="grid-column:1/-1;margin:4px 0 0">Models from the US government vehicle database (NHTSA), 1981 to today. Tap a car for specs and price.</p>');return}
  if(results.length>=8)g.insertAdjacentHTML('beforeend',`<button class="btn g more" id="sMore" style="grid-column:1/-1">Show more</button>`)}
 function drawResults(loading){renderSearch(loading)}
 let lastQ='';
@@ -814,7 +844,7 @@ async function showMore(){
   if(me!==sCtl)return;await feed.done();finishResults();
   if(!added){const m=$('sMore');if(m){m.disabled=true;m.textContent='That’s everything'}}
  }catch(e){finishResults();toast(errCopy(e&&e.code))}}
-$('sGrid').addEventListener('click',e=>{if(e.target.closest('#sMore')){showMore();return}const b=e.target.closest('.card');if(!b)return;const c=results[+b.dataset.i];if(c)openSheet(c,'search')});
+$('sGrid').addEventListener('click',e=>{if(e.target.closest('#sMore')){if(dbMode){moreDb(sCtl);return}showMore();return}const b=e.target.closest('.card');if(!b)return;const c=results[+b.dataset.i];if(c)openSheet(c,'search')});
 
 /* ---------- players + profiles ---------- */
 let sMode='cars',prof=[];
