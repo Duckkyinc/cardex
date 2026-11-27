@@ -240,7 +240,7 @@ async function askWorkersAI(env, prompt, image, isSearch) {
   };
   if (image) {
     const bytes = Uint8Array.from(atob(image), ch => ch.charCodeAt(0));
-    const input = { messages: [{ role: 'user', content: prompt }], image: [...bytes], max_tokens: 700, temperature: 0.2 };
+    const input = { prompt, image: [...bytes], max_tokens: 700, temperature: 0.2 };
     try { return aiText(await run(VISION_MODEL, input)); }
     catch (e) {
       // Meta's model needs its licence accepted once per account.
