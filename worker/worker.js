@@ -495,9 +495,11 @@ const HEAVY = n => { const m = /^[A-Z]{1,4}-?(\d{3,4})[A-Z]?$/.exec(n); return !
 // Anything else the database lacks for this brand, filled in once by the free AI and kept for 30 days.
 async function aiExtras(env, make, have) {
   const prompt = `List production road car models by ${make} (any era, including classics and limited editions) that are NOT in this list: ${have.slice(0, 250).join(', ')}.
-Only real cars that were sold to the public. No concepts, race-only cars or trims of models already listed. Up to 40.
+Only famous, real cars that were sold to the public; if unsure, leave it out. No concepts, race-only cars, one-offs or versions of models already listed. Up to 30.
 Reply with JSON only: {"models":[{"model":"name","from":year,"to":year,"body":"car|suv|truck"}]}`;
-  const text = await askChain(env, prompt, null, true);
+  const text = env.AI && !env.GEMINI_API_KEY && !env.ANTHROPIC_API_KEY
+    ? await env.AI.run(STREAM_MODEL, { messages: [{ role: 'user', content: prompt }], max_tokens: 1500, temperature: 0.1 }).then(aiText)
+    : await askChain(env, prompt, null, true);
   const j = tryParse((/\{[\s\S]*\}/.exec(text) || [text])[0]);
   const now = new Date().getFullYear() + 1;
   return (j && Array.isArray(j.models) ? j.models : []).map(m => ({ model: String(m.model || '').trim().slice(0, 40), from: +m.from || 0, to: +m.to || 0, body: m.body }))
@@ -522,7 +524,7 @@ Model | Full version name | first year | last year`;
     let name = p[1].slice(0, 48); const from = parseInt(p[2]) || 0, to = /present|today|now|current/i.test(p[3]) ? now - 1 : parseInt(p[3]) || from;
     if (!name || from < 1885 || from > now || to < from || to > now) continue;
     name = name.replace(/\s*[-–]\s*$/, '').replace(/\s+\d$/, '').trim();
-    if (/\b(19|20)\d\d\b|\d\.\d\s*-?\s*l\b|\bversion \d|prototip|prototype|concept|factory model|\b(limited|special|classic|commemorative|dedicated|luxury|grand|1st|first|launch|latin american)\s+edition\b|^\w+ (limited|special|classic)$/i.test(name)) continue;
+    if (/\b(19|20)\d\d\b|\d\.\d\s*-?\s*l\b|\bversion \d|prototip|prototype|concept|factory model|r-gt|super trofeo|\\bgt3\\b|\\bchina\\b|capsule|\b(limited|special|classic|commemorative|dedicated|luxury|grand|1st|first|launch|latin american)\s+edition\b|^\w+ (limited|special|classic)$/i.test(name)) continue;
     if (!norm(name).includes(norm(m.model).split(' ')[0])) name = m.model + ' ' + name;
     const list = out.get(m) || []; if (list.length < 8 && !list.some(v => norm(v.model) === norm(name))) list.push({ ...m, model: name, base: m.model, yearFrom: from, yearTo: to, extra: undefined });
     out.set(m, list);
@@ -530,7 +532,7 @@ Model | Full version name | first year | last year`;
   return out;
 }
 async function withVersions(env, ctx, make, models, cacheId) {
-  const key = new Request('https://cardex-cache.local/vers/v2/' + encodeURIComponent(cacheId));
+  const key = new Request('https://cardex-cache.local/vers/v3/' + encodeURIComponent(cacheId));
   const hit = await caches.default.match(key);
   if (hit) return hit.json();
   const use = models.slice(0, 120), batches = [];
@@ -589,7 +591,7 @@ async function dbSearch(query, ctx, env) {
     models.push({ make: titleCase(make), model, body: body === 'suv' || body === 'truck' ? body : '', yearFrom: from || 0, yearTo: Math.min(to || from || 0, now), extra: true }); };
   for (const [m, a, b, body] of (CLASSICS[key] || [])) push(m, a, b, body);
   // AI fill-in: read from cache; if missing, build it in the background so the next search has it.
-  const xKey = new Request('https://cardex-cache.local/vpic-extra/v1/' + encodeURIComponent(key));
+  const xKey = new Request('https://cardex-cache.local/vpic-extra/v2/' + encodeURIComponent(key));
   const xHit = await caches.default.match(xKey);
   if (xHit) (await xHit.json()).forEach(m => push(m.model, m.from, m.to, m.body));
   else if (env && !rest) ctx.waitUntil(aiExtras(env, titleCase(make), [...seen]).then(list =>
