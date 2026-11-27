@@ -391,24 +391,46 @@ document.addEventListener('load',e=>{const im=e.target;if(im.tagName!=='IMG')ret
 document.addEventListener('error',e=>{const im=e.target;if(im.tagName!=='IMG'||!im.parentElement||!im.parentElement.classList.contains('cv'))return;const d=im.parentElement;d.innerHTML=art({body:d.dataset.b,paint:d.dataset.p})},true);
 
 /* ---------- car photos from Wikipedia (one batched request, small thumbnails, cached) ---------- */
-const imgCache=new Map((()=>{try{return JSON.parse(localStorage.getItem('cardex_img3')||'[]')}catch(_){return[]}})());
-function saveImgCache(){try{localStorage.setItem('cardex_img3',JSON.stringify([...imgCache].filter(e=>e[1]).slice(-400)))}catch(_){}}
+const imgCache=new Map((()=>{try{return JSON.parse(localStorage.getItem('cardex_img5')||'[]')}catch(_){return[]}})());
+function saveImgCache(){try{localStorage.setItem('cardex_img5',JSON.stringify([...imgCache].filter(e=>e[1]).slice(-400)))}catch(_){}}
 function timed(url,ms){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);return fetch(url,{signal:c.signal}).then(r=>r.json()).finally(()=>clearTimeout(t))}
 const WAPI='https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&prop=pageimages&piprop=thumbnail&pithumbsize=480&redirects=1';
-// Find a photo of the right generation: search Wikipedia for "year make model" (which lands on the
-// generation's article, e.g. "Ford Mustang (sixth generation)"), then fall back to the AI's article title.
+// Find a photo of the right generation. Search Wikipedia for the model's articles, read each one's intro,
+// and pick the article whose production years include the car's year (e.g. a 2005 Mustang -> "fifth generation").
 const photoKey=c=>`${c.year||''} ${nameOf(c)}`.trim().toLowerCase();
+const baseModel=c=>String(c.model||'').split(/\s+/)[0];
+const pagesCache=new Map();
+async function searchPages(q){if(pagesCache.has(q))return pagesCache.get(q);
+ const p=timed(WAPI.replace('prop=pageimages','prop=pageimages|extracts')+'&exintro=1&explaintext=1&exlimit=20&exchars=1200&generator=search&gsrlimit=15&gsrnamespace=0&gsrsearch='+encodeURIComponent(q),7000)
+  .then(j=>Object.values(j.query?.pages||{}).sort((a,b)=>(a.index||0)-(b.index||0)));
+ pagesCache.set(q,p);return p}
+function yearRanges(text){const out=[],now=new Date().getFullYear(),t=String(text||'').replace(/–|—/g,'-');
+ for(const m of t.matchAll(/\b((?:19|20)\d{2})\s*(?:-|to|until|through)\s*((?:19|20)\d{2}|present)\b/gi))out.push([+m[1],/present/i.test(m[2])?now+1:+m[2]]);
+ for(const m of t.matchAll(/\bsince\s+((?:19|20)\d{2})\b/gi))out.push([+m[1],now+1]);
+ return out}
+// Picks the narrowest generation article whose production years include the car's year.
+async function genPhoto(c){
+ const y=parseInt(c.year),model=baseModel(c);if(!c.make||!model||!y)return'';
+ const [a,b]=await Promise.all([searchPages(`${c.make} ${model}`),searchPages(`${c.make} ${model} generation`)]);
+ const seen=new Set(),pages=[];[...a,...b].forEach((p,i)=>{if(!seen.has(p.pageid)){seen.add(p.pageid);pages.push({...p,rank:i})}});
+ const M=model.toLowerCase();let best=null,bestScore=-1;
+ for(const pg of pages){
+  if(!pg.thumbnail?.source||!pg.title.toLowerCase().includes(M))continue;
+  if(/racing|race car|motorsport|concept|\bcup\b|nascar|\bgt[234]\b|\brs\b|safari|police|spyder|raptor|shelby/i.test(pg.title)&&!(c.model+' '+c.trim).toLowerCase().includes(pg.title.split(' ').pop().toLowerCase().replace(/[()]/g,'')))continue;
+  const spans=yearRanges(pg.title+' '+(pg.extract||'').slice(0,700)).filter(([x,z])=>y>=x&&y<=z).map(([x,z])=>z-x);
+  if(!spans.length)continue;
+  const score=10-Math.min(Math.min(...spans),40)/4+(/generation|\(\w*\d\w*\)|\bmk|series/i.test(pg.title)?2:0)-pg.rank*0.03;
+  if(score>bestScore){bestScore=score;best=pg}}
+ return best?best.thumbnail.source:''}
 async function wikiThumb(params){const j=await timed(WAPI+params,6000);const pg=Object.values(j.query?.pages||{}).sort((a,b)=>(a.index||0)-(b.index||0)).find(p=>p.thumbnail?.source);return pg?.thumbnail?.source||''}
-const wsearch=q=>wikiThumb('&generator=search&gsrlimit=4&gsrnamespace=0&gsrsearch='+encodeURIComponent(q));
 async function photos(list){
  if(!webImgs)return;
  const need=list.filter(c=>!c.img&&(c.make||c.model)&&!imgCache.has(photoKey(c)));
  try{
   await Promise.all(need.map(async c=>{
    const key=photoKey(c);let src='';
-   // Most specific first, then broader: year+model+trim, year+model, the AI's article, the model alone.
-   const tries=[()=>wsearch(`${c.year||''} ${nameOf(c)} ${c.trim||''}`.trim()),()=>wsearch(`${c.year||''} ${nameOf(c)}`.trim()),
-    ()=>c.wiki?wikiThumb('&titles='+encodeURIComponent(c.wiki)):'',()=>wsearch(nameOf(c)+' car')];
+   // 1) the generation whose years match, 2) the AI's article title, 3) the model's main article
+   const tries=[()=>genPhoto(c),()=>c.wiki?wikiThumb('&titles='+encodeURIComponent(c.wiki)):'',()=>wikiThumb('&titles='+encodeURIComponent(`${c.make} ${baseModel(c)}`))];
    for(const t of tries){if(src)break;try{src=await t()}catch(_){}}
    imgCache.set(key,src);
   }));
