@@ -450,12 +450,23 @@ Step 2. Otherwise identify the main car as precisely as you can (make, model, ge
 Reply ONLY one JSON object: {"is_car":true,"confidence":"high|medium|low",${FIELDS.slice(1)}
 ${RULES}`;
 const LIST_FIELDS=`{"make":"Toyota","model":"Supra","year":"1998","trim":"Turbo","body":"coupe","paint":"#c8102e","value":95000,"msrpNew":40000,"wiki":"Toyota Supra"}`;
-const SEARCH=(q,ex=[])=>`You are the car encyclopedia of Cardex. The user searched: "${q.slice(0,120)}". It may be partial, misspelled or vague. Return up to 20 real production cars that match, best first, one per distinct model or generation. If it is a brand, list that brand's models: popular current ones first, then well-known older models and classics. If it names one car, start with it, then its other generations, variants and rivals.${ex.length?` Do NOT include: ${ex.slice(0,80).join('; ')}.`:''} year = one model year. paint = most iconic colour (hex). value = current US market value in USD. msrpNew = original US base price.
+const SEARCH=(q,ex=[])=>`You are the car encyclopedia of Cardex. The user searched: "${q.slice(0,120)}". It may be partial, misspelled or vague. Return up to 30 real production cars that match, best first, one per distinct model or generation. If it is a brand or a brand nickname (lambo, chevy, beemer, vw), list EVERY model that brand has made, current and classic, one per model, newest first. If it names one car, start with it, then its other generations, variants and rivals.${ex.length?` Do NOT include: ${ex.slice(0,80).join('; ')}.`:''} year = one model year. paint = most iconic colour (hex). value = current US market value in USD. msrpNew = original US base price.
 Reply ONLY one JSON object: {"results":[${LIST_FIELDS}]}`;
 const CAR=c=>`Give full details for this car: ${[c.year,c.make,c.model,c.trim].filter(Boolean).join(' ').slice(0,120)}.
 Reply ONLY one JSON object: ${FIELDS}
 ${RULES}`;
 async function b64(blob){return new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(String(f.result).split(',')[1]);f.onerror=no;f.readAsDataURL(blob)})}
+// Streams search results: calls onCar for each car as it arrives (falls back to a normal reply).
+async function askStream(arg,onCar){
+ if(IN_CLAUDE||!BASE){const r=await ask('search',arg);(r?.results||[]).forEach(onCar);return}
+ const r=await fetch(BASE+'/',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({mode:'search',query:arg.q,exclude:arg.exclude||[],stream:true})});
+ if(!r.ok)throw{code:r.status===429?'rate_limited':'upstream_error'};
+ if(!(r.headers.get('content-type')||'').includes('ndjson')||!r.body){const j=await r.json();(j?.results||[]).forEach(onCar);return}
+ const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
+ for(;;){const {value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;
+  while((i=buf.indexOf('\n'))>=0){const ln=buf.slice(0,i).trim();buf=buf.slice(i+1);if(ln){try{onCar(JSON.parse(ln))}catch(_){}}}}
+ if(buf.trim()){try{onCar(JSON.parse(buf))}catch(_){}}
+}
 async function ask(kind,arg){
  if(IN_CLAUDE){if(!sample||(kind==='scan'&&!canImg))throw{code:'no_ai'};return kind==='scan'?sample.json(SCAN(arg.hint),{images:[arg.blob]}):kind==='car'?sample.json(CAR(arg.car)):sample.json(SEARCH(arg.q,arg.exclude||[]))}
  if(!BASE)throw{code:'no_worker'};
@@ -703,21 +714,26 @@ async function runSearch(){
  $('sErr').classList.add('hide');$('sGrid').innerHTML='<p class="sload" id="sLoad" style="grid-column:1/-1"><i></i><span>Looking up cars…</span></p>'+Array(6).fill('<div class="sk"></div>').join('');
  const steps=['Looking up cars…','Finding the closest matches…','Checking specs and prices…','Almost there…'];let si=0;clearInterval(runSearch.t);
  runSearch.t=setInterval(()=>{const el=$('sLoad');if(!el||me!==sCtl){clearInterval(runSearch.t);return}si=Math.min(si+1,steps.length-1);el.querySelector('span').textContent=steps[si]},3500);
- try{const r=await ask('search',{q});if(me!==sCtl)return;
-  results=dedupe((Array.isArray(r?.results)?r.results:Array.isArray(r)?r:[]).slice(0,24).map(norm).filter(c=>c.make||c.model));lastQ=q;
-  if(!results.length){clearInterval(runSearch.t);$('sGrid').innerHTML='<div class="empty" style="grid-column:1/-1">No cars found. Try different words.</div>';return}
-  clearInterval(runSearch.t);drawResults();await photos(results);if(me===sCtl)drawResults();
- }catch(e){if(me!==sCtl)return;clearInterval(runSearch.t);$('sGrid').innerHTML='';$('sErr').textContent=errCopy(e&&e.code);$('sErr').classList.remove('hide')}}
-function drawResults(){$('sGrid').innerHTML=results.map((c,i)=>card(c,i,false,i<4)).join('')+(results.length>=8?`<button class="btn g more" id="sMore" style="grid-column:1/-1">Show more</button>`:'')}
+ results=[];lastQ=q;let painted=false,photoT=0;
+ const seen=new Set();
+ const paint=()=>{if(me!==sCtl)return;clearInterval(runSearch.t);drawResults(true);clearTimeout(photoT);photoT=setTimeout(async()=>{await photos(results);if(me===sCtl)drawResults(true)},250)};
+ try{
+  await askStream({q},raw=>{if(me!==sCtl)return;const c=norm(raw);if(!(c.make||c.model))return;const k=carId(c);if(seen.has(k))return;seen.add(k);results.push(c);painted=true;paint()});
+  if(me!==sCtl)return;clearInterval(runSearch.t);
+  if(!results.length){$('sGrid').innerHTML='<div class="empty" style="grid-column:1/-1">No cars found. Try different words.</div>';return}
+  drawResults();clearTimeout(photoT);await photos(results);if(me===sCtl)drawResults();
+ }catch(e){if(me!==sCtl)return;clearInterval(runSearch.t);if(results.length){drawResults();return}$('sGrid').innerHTML='';$('sErr').textContent=errCopy(e&&e.code);$('sErr').classList.remove('hide')}}
+function drawResults(loading){$('sGrid').innerHTML=results.map((c,i)=>card(c,i,false,i<4)).join('')+(loading?'<div class="sk"></div>':results.length>=8?`<button class="btn g more" id="sMore" style="grid-column:1/-1">Show more</button>`:'')}
 let lastQ='';
 const carId=c=>`${c.year} ${c.make} ${c.model}`.toLowerCase().replace(/\s+/g,' ').trim();
 function dedupe(list){const seen=new Set();return list.filter(c=>{const k=carId(c);if(seen.has(k))return false;seen.add(k);return true})}
 async function showMore(){
  const b=$('sMore');if(!b||b.disabled)return;b.disabled=true;b.textContent='Loading more…';const me=sCtl;
- try{const r=await ask('search',{q:lastQ,exclude:results.map(c=>[c.year,c.make,c.model].join(' '))});if(me!==sCtl)return;
-  const have=new Set(results.map(carId));const add=dedupe((r?.results||[]).map(norm).filter(c=>(c.make||c.model)&&!have.has(carId(c))));
-  if(!add.length){b.textContent='That’s everything';return}
-  results=results.concat(add);drawResults();await photos(add);if(me===sCtl)drawResults();
+ try{const have=new Set(results.map(carId));const add=[];
+  await askStream({q:lastQ,exclude:results.map(c=>[c.year,c.make,c.model].join(' '))},raw=>{if(me!==sCtl)return;const c=norm(raw);const k=carId(c);if(!(c.make||c.model)||have.has(k))return;have.add(k);add.push(c);results.push(c);drawResults(true)});
+  if(me!==sCtl)return;
+  if(!add.length){drawResults();const m=$('sMore');if(m){m.disabled=true;m.textContent='That’s everything'}return}
+  drawResults();await photos(add);if(me===sCtl)drawResults();
  }catch(e){if($('sMore')){$('sMore').disabled=false;$('sMore').textContent='Show more'}toast(errCopy(e&&e.code))}}
 $('sGrid').addEventListener('click',e=>{if(e.target.closest('#sMore')){showMore();return}const b=e.target.closest('.card');if(!b)return;const c=results[+b.dataset.i];if(c)openSheet(c,'search')});
 

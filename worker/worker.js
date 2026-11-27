@@ -26,12 +26,13 @@ ${RULES}`;
 // Search lists use a light shape (fast); full specs load when a car is opened (mode "car").
 const LIST_FIELDS = `{"make":string,"model":string,"year":string,"trim":string,"body":"sedan|coupe|hatchback|suv|truck|van|convertible|supercar|wagon","paint":"#rrggbb","value":number,"msrpNew":number,"wiki":string}`;
 const SEARCH = (q, exclude = []) => `You are the car encyclopedia of Cardex. The user searched: "${q.slice(0, 120)}". It may be partial, misspelled or vague (for example "lambo", "that old ford mustang", "blue 90s japanese sports car").
-Return up to 20 real production cars that match, best matches first, one entry per distinct model or generation (no duplicates).
-- If the search is a brand (like "BMW" or "Toyota"), list that brand's models: popular current models first, then well-known older models and classics, covering as many different models as you can.
+Return up to 30 real production cars that match, best matches first, one entry per distinct model or generation (no duplicates).
+- If the search is a brand or a nickname for one (like "BMW", "lambo", "chevy", "beemer", "vw", "merc"), list EVERY model that brand has made: current models, older models, classics, limited editions and hypercars, one entry per model (use its most iconic year), newest first. Do not stop early: cover the brand's whole history.
 - If it names one specific car, start with it, then its other generations and close variants, then similar rivals.
 - If it is a description, list the cars that best fit it.${exclude.length ? `\nDo NOT include any of these, they are already shown: ${exclude.slice(0, 80).join('; ')}.` : ''}
 year = one model year (a single number as a string). paint = the car's most iconic colour. value = typical current US market value in USD in average condition. msrpNew = original US base price in USD.
 Reply ONLY one JSON object: {"results":[${LIST_FIELDS}, ...]}`;
+const SEARCH_LINES = (q, exclude = []) => SEARCH(q, exclude).replace(/Reply ONLY one JSON object:[\s\S]*$/, `Reply with one JSON object per line, one car per line, nothing else (no array, no list markers, no extra text). Each line has this shape: ${LIST_FIELDS}`);
 const CAR = c => `You are the car encyclopedia of Cardex. Give full details for this car: ${[c.year, c.make, c.model, c.trim].filter(Boolean).join(' ').slice(0, 120)}.
 Reply ONLY one JSON object in this shape: ${FIELDS}
 ${RULES}`;
@@ -188,7 +189,7 @@ export default {
       if (!q) return reply({ error: 'empty query' }, 400);
       const exclude = Array.isArray(body.exclude) ? body.exclude.filter(x => typeof x === 'string').map(x => x.slice(0, 60)) : [];
       prompt = SEARCH(q, exclude);
-      cacheId = 'search?q=' + encodeURIComponent(q.toLowerCase().replace(/\s+/g, ' ')) + '&page=' + Math.ceil(exclude.length / 20);
+      cacheId = 'search3?q=' + encodeURIComponent(q.toLowerCase().replace(/\s+/g, ' ')) + '&page=' + Math.ceil(exclude.length / 20);
     } else if (isCar) {
       const c = body.car && typeof body.car === 'object' ? body.car : {};
       const car = { make: String(c.make || '').slice(0, 40), model: String(c.model || '').slice(0, 60), year: String(c.year || '').slice(0, 10), trim: String(c.trim || '').slice(0, 40) };
@@ -205,6 +206,12 @@ export default {
     if (cacheKey) {
       const hit = await caches.default.match(cacheKey);
       if (hit) return new Response(hit.body, { headers: { ...cors, 'content-type': 'application/json', 'x-cardex-cache': 'hit' } });
+    }
+    // Stream search results line by line with the free AI so cars appear as soon as each one is written.
+    if (isSearch && body.stream && !env.ANTHROPIC_API_KEY && env.AI) {
+      const exclude = Array.isArray(body.exclude) ? body.exclude.filter(x => typeof x === 'string').map(x => x.slice(0, 60)) : [];
+      try { return await streamSearch(env, ctx, SEARCH_LINES(body.query.trim(), exclude), cacheKey, cors); }
+      catch (e) { if (e && e.status === 429) return reply({ error: 'Cardex is busy right now. Try again later.' }, 429); /* fall through to the normal path */ }
     }
     let text;
     try {
@@ -319,4 +326,49 @@ function salvageResults(text) {
 function salvageObject(text) {
   const m = String(text || '').match(/\{[\s\S]*\}/);
   return m ? tryParse(m[0]) : null;
+}
+
+
+// ---------- streaming search ----------
+const STREAM_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
+async function streamSearch(env, ctx, prompt, cacheKey, cors) {
+  let src;
+  try { src = await env.AI.run(STREAM_MODEL, { messages: [{ role: 'user', content: prompt }], max_tokens: 2400, temperature: 0.3, stream: true }); }
+  catch (e) { const msg = String(e && e.message || e); if (/neuron|daily|limit|quota|capacity|429/i.test(msg)) throw Object.assign(new Error(msg), { status: 429 }); throw e; }
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  const cars = [];
+  let sse = '', line = '';
+  const out = new TransformStream();
+  const writer = out.writable.getWriter();
+  const emit = async raw => {
+    const t = raw.trim().replace(/^[-*\d.)\s]+(?=\{)/, '').replace(/,$/, '');
+    if (!t.startsWith('{')) return;
+    const o = tryParse(t);
+    if (o && (o.make || o.model)) { cars.push(o); await writer.write(enc.encode(JSON.stringify(o) + '\n')); }
+  };
+  ctx.waitUntil((async () => {
+    const reader = src.getReader();
+    try {
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        sse += dec.decode(value, { stream: true });
+        const events = sse.split('\n'); sse = events.pop();
+        for (const ev of events) {
+          if (!ev.startsWith('data:')) continue;
+          const d = ev.slice(5).trim();
+          if (!d || d === '[DONE]') continue;
+          let chunk = '';
+          try { const j = JSON.parse(d); chunk = j.response ?? j.choices?.[0]?.delta?.content ?? ''; } catch { continue; }
+          line += chunk;
+          let nl;
+          while ((nl = line.indexOf('\n')) >= 0) { await emit(line.slice(0, nl)); line = line.slice(nl + 1); }
+        }
+      }
+      if (line) await emit(line);
+    } catch {}
+    try { await writer.close(); } catch {}
+    if (cacheKey && cars.length >= 3) await caches.default.put(cacheKey, new Response(JSON.stringify({ results: cars }), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=604800' } }));
+  })());
+  return new Response(out.readable, { headers: { ...cors, 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' } });
 }
