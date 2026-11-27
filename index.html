@@ -391,22 +391,25 @@ document.addEventListener('load',e=>{const im=e.target;if(im.tagName!=='IMG')ret
 document.addEventListener('error',e=>{const im=e.target;if(im.tagName!=='IMG'||!im.parentElement||!im.parentElement.classList.contains('cv'))return;const d=im.parentElement;d.innerHTML=art({body:d.dataset.b,paint:d.dataset.p})},true);
 
 /* ---------- car photos from Wikipedia (one batched request, small thumbnails, cached) ---------- */
-const imgCache=new Map((()=>{try{return JSON.parse(localStorage.getItem('cardex_img2')||'[]')}catch(_){return[]}})());
-function saveImgCache(){try{localStorage.setItem('cardex_img2',JSON.stringify([...imgCache].filter(e=>e[1]).slice(-400)))}catch(_){}}
+const imgCache=new Map((()=>{try{return JSON.parse(localStorage.getItem('cardex_img3')||'[]')}catch(_){return[]}})());
+function saveImgCache(){try{localStorage.setItem('cardex_img3',JSON.stringify([...imgCache].filter(e=>e[1]).slice(-400)))}catch(_){}}
 function timed(url,ms){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);return fetch(url,{signal:c.signal}).then(r=>r.json()).finally(()=>clearTimeout(t))}
 const WAPI='https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&prop=pageimages&piprop=thumbnail&pithumbsize=480&redirects=1';
 // Find a photo of the right generation: search Wikipedia for "year make model" (which lands on the
 // generation's article, e.g. "Ford Mustang (sixth generation)"), then fall back to the AI's article title.
 const photoKey=c=>`${c.year||''} ${nameOf(c)}`.trim().toLowerCase();
-async function wikiThumb(params){const j=await timed(WAPI+params,6000);const pg=Object.values(j.query?.pages||{}).sort((a,b)=>(a.index||0)-(b.index||0))[0];return pg?.thumbnail?.source||''}
+async function wikiThumb(params){const j=await timed(WAPI+params,6000);const pg=Object.values(j.query?.pages||{}).sort((a,b)=>(a.index||0)-(b.index||0)).find(p=>p.thumbnail?.source);return pg?.thumbnail?.source||''}
+const wsearch=q=>wikiThumb('&generator=search&gsrlimit=4&gsrnamespace=0&gsrsearch='+encodeURIComponent(q));
 async function photos(list){
  if(!webImgs)return;
  const need=list.filter(c=>!c.img&&(c.make||c.model)&&!imgCache.has(photoKey(c)));
  try{
   await Promise.all(need.map(async c=>{
    const key=photoKey(c);let src='';
-   try{src=await wikiThumb('&generator=search&gsrlimit=1&gsrnamespace=0&gsrsearch='+encodeURIComponent(`${c.year||''} ${nameOf(c)} ${c.trim||''}`.trim()))}catch(_){}
-   if(!src&&c.wiki){try{src=await wikiThumb('&titles='+encodeURIComponent(c.wiki))}catch(_){}}
+   // Most specific first, then broader: year+model+trim, year+model, the AI's article, the model alone.
+   const tries=[()=>wsearch(`${c.year||''} ${nameOf(c)} ${c.trim||''}`.trim()),()=>wsearch(`${c.year||''} ${nameOf(c)}`.trim()),
+    ()=>c.wiki?wikiThumb('&titles='+encodeURIComponent(c.wiki)):'',()=>wsearch(nameOf(c)+' car')];
+   for(const t of tries){if(src)break;try{src=await t()}catch(_){}}
    imgCache.set(key,src);
   }));
  }catch(_){webImgs=false;return}
