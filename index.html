@@ -24,7 +24,7 @@
 :root{color-scheme:light dark;
 --bg:light-dark(#f3f4f6,#0f1114);--panel:light-dark(#ffffff,#1a1d22);--ink:light-dark(#111317,#f2f3f5);
 --mute:light-dark(#6a707a,#959ca6);--line:light-dark(#e3e5e9,#2a2e35);--acc:#1f3fae;--acctxt:light-dark(#1f3fae,#8aa2ec);--accink:#ffffff;--accsoft:light-dark(#eaeef9,#1a2036);--vf:#111317;
---common:#8a8f98;--uncommon:#2fa36b;--rare:#1f9bd1;--epic:#c2368f;--legendary:#e89a00;
+--common:#8a8f98;--uncommon:#2fa36b;--rare:#1f9bd1;--epic:#c2368f;--legendary:#e89a00;--mythic:#d7263d;--divine:#8f5cf6;
 --top:env(safe-area-inset-top,0px);--bot:env(safe-area-inset-bottom,0px)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
@@ -290,7 +290,7 @@ dl.spec dt{color:var(--mute)}dl.spec dd{margin:0;font-weight:600}
 const $=id=>document.getElementById(id);
 const W=window,CFG=W.CARDEX_CONFIG||{},IN_CLAUDE=!!(W.claude&&W.claude.use);
 const use=n=>IN_CLAUDE?W.claude.use(n).catch(()=>null):Promise.resolve(null);
-const RANK={common:0,uncommon:1,rare:2,epic:3,legendary:4};
+const RANK={common:0,uncommon:1,rare:2,epic:3,legendary:4,mythic:5,divine:6};
 const BODIES=['sedan','coupe','hatchback','suv','truck','van','convertible','supercar','wagon'];
 const PAGE=12;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -298,7 +298,7 @@ const money=n=>typeof n==='number'&&isFinite(n)&&n>0?'$'+Math.round(n).toLocaleS
 const short=n=>!n?'$0':n>=1e6?'$'+(n/1e6).toFixed(1)+'M':n>=1e4?'$'+Math.round(n/1e3)+'k':money(n);
 const rar=r=>RANK[String(r).toLowerCase()]!=null?String(r).toLowerCase():'common';
 // Rarity comes from what the car is worth today.
-const TIERS=[[1e6,'legendary'],[150000,'epic'],[50000,'rare'],[20000,'uncommon'],[0,'common']];
+const TIERS=[[1e7,'divine'],[5e6,'mythic'],[1e6,'legendary'],[150000,'epic'],[50000,'rare'],[20000,'uncommon'],[0,'common']];
 const tierOf=v=>{v=Number(v)||0;return TIERS.find(t=>v>=t[0])[1]};
 const rarOf=c=>c&&c.value?tierOf(c.value):rar(c&&c.rarity);
 const okImg=u=>typeof u==='string'&&/^https:\/\/upload\.wikimedia\.org\//.test(u);
@@ -518,12 +518,12 @@ async function scan(hint){
 /* ---------- detail sheet ---------- */
 function specRows(c){return[['Body',c.body],['Engine',c.engine],['Power',c.hp?c.hp+' hp':''],['Drivetrain',c.drivetrain],['Top speed',c.topSpeed?c.topSpeed+' mph':''],['0–60 mph',c.zeroTo60?c.zeroTo60+' s':''],['Made in',c.origin]]
  .filter(r=>r[1]).map(r=>`<dt>${esc(r[0])}</dt><dd style="text-transform:${r[0]==='Body'?'capitalize':'none'}">${esc(r[1])}</dd>`).join('')}
-function tierNote(r){return{common:'Common: worth under $20k',uncommon:'Uncommon: worth $20k–$50k',rare:'Rare: worth $50k–$150k',epic:'Epic: worth $150k–$1M',legendary:'Legendary: worth $1M or more'}[r]}
+function tierNote(r){return{common:'Common: worth under $20k',uncommon:'Uncommon: worth $20k–$50k',rare:'Rare: worth $50k–$150k',epic:'Epic: worth $150k–$1M',legendary:'Legendary: worth $1M–$5M',mythic:'Mythic: worth $5M–$10M',divine:'Divine: worth $10M or more'}[r]}
 function owns(c){const k=nameOf(c).toLowerCase();return cars.some(x=>nameOf(x).toLowerCase()===k)}
 function openSheet(c,mode){
  sheetCar=c;$('hHero').outerHTML=cover(c,true).replace('class="cv"','class="cv" id="hHero"');
  $('hName').textContent=nameOf(c);$('hYear').textContent=[c.year,c.trim].filter(Boolean).join(' · ');
- const r=rarOf(c);$('hTier').textContent=tierNote(r);$('hRare').textContent=r;$('hRare').style.background=`var(--${r})`;
+ const r=rarOf(c);$('hTier').textContent=tierNote(r);$('hRare').textContent=r;$('hRare').style.background=r==='divine'?'linear-gradient(100deg,#f7c948,#ff6fae 45%,#7c6cff 75%,#33c3ff)':`var(--${r})`;
  $('hVal').textContent=money(c.value);$('hMsrp').textContent=money(c.msrpNew);$('hSpec').innerHTML=specRows(c);
  $('hFact').textContent=c.fact||'';$('hFact').classList.toggle('hide',!c.fact);
  const mine=mode==='col'&&okData(c.photo);$('hMine').classList.toggle('hide',!mine);
