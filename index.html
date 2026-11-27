@@ -306,21 +306,14 @@ function errCopy(c){return({no_ai:'Scanning isn’t available here. Open Cardex 
  not_granted:'Cardex needs permission to use Claude. Allow it when asked, then try again.',rate_limited:'Too many requests. Wait a minute and try again.',
  image_rejected:'That photo couldn’t be read. Try again.',invalid_json:'That came back garbled. Try again.'})[c]||'Something went wrong. Check your connection and try again.'}
 
-/* ---------- storage: Claude account if available, else this device ---------- */
-let col=null,idb=null;
+/* ---------- storage: this device only (IndexedDB) ---------- */
+let idb=null;
 function openIdb(){return new Promise((ok,no)=>{const r=indexedDB.open('cardex',1);r.onupgradeneeded=()=>r.result.createObjectStore('cars',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
 function tx(mode,fn){return new Promise((ok,no)=>{const t=idb.transaction('cars',mode),q=fn(t.objectStore('cars'));t.oncomplete=()=>ok(q&&q.result);t.onerror=()=>no(t.error)})}
-async function save(c){if(col){await col.doc(c.id).set(c);return}if(idb)await tx('readwrite',s=>s.put(c));cars=cars.filter(x=>x.id!==c.id).concat(c);renderCol()}
-async function removeIds(ids){for(const id of ids){if(col)await col.doc(id).delete();else if(idb)await tx('readwrite',s=>s.delete(id))}if(!col){cars=cars.filter(c=>!ids.includes(c.id));renderCol()}}
-async function initStore(){
- const [db,user]=await Promise.all([use('db'),use('user')]);const uid=user?await user.id().catch(()=>null):null;
- if(db&&uid){col=db.collection('data/users/'+uid);const t=setTimeout(()=>$('banner').textContent='Still loading your collection…',10000);
-  col.onSnapshot(s=>{if(!s.metadata.fromCache)clearTimeout(t);cars=s.docs.map(d=>({id:d.id,...d.data()}));$('banner').textContent='Saved to your Claude account.';renderCol()},
-   ()=>{clearTimeout(t);col=null;localStore()});return}
- localStore();
-}
-async function localStore(){try{idb=await openIdb();cars=(await tx('readonly',s=>s.getAll()))||[];navigator.storage?.persist?.().catch(()=>{});$('banner').textContent='Saved on this device.'}
- catch(_){$('banner').textContent='This browser can’t save cars, so they reset when you close it.'}renderCol()}
+async function save(c){if(idb)await tx('readwrite',s=>s.put(c));cars=cars.filter(x=>x.id!==c.id).concat(c);renderCol()}
+async function removeIds(ids){if(idb)for(const id of ids)await tx('readwrite',s=>s.delete(id));cars=cars.filter(c=>!ids.includes(c.id));renderCol()}
+async function initStore(){try{idb=await openIdb();cars=(await tx('readonly',s=>s.getAll()))||[];navigator.storage?.persist?.().catch(()=>{});$('banner').textContent='Saved on this device only.'}
+ catch(_){idb=null;$('banner').textContent='This browser can’t save cars, so they reset when you close it.'}renderCol()}
 
 /* ---------- tabs ---------- */
 let tab='cam';
