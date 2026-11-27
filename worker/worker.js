@@ -28,7 +28,7 @@ const LIST_FIELDS = `{"make":string,"model":string,"year":string,"trim":string,"
 const SEARCH = (q, exclude = []) => `You are the car encyclopedia of Cardex. The user searched: "${q.slice(0, 120)}". It may be partial, misspelled or vague (for example "lambo", "that old ford mustang", "blue 90s japanese sports car").
 Return up to 30 real production cars that match, best matches first, one entry per distinct model or generation (no duplicates).
 - If the search is a brand or a nickname for one (like "BMW", "lambo", "chevy", "beemer", "vw", "merc"), list EVERY model that brand has made: current models, older models, classics, limited editions and hypercars, one entry per model (use its most iconic year), newest first. Do not stop early: cover the brand's whole history.
-- If it names one specific car, start with it, then its other generations and close variants, then similar rivals.
+- If it names one specific model (or asks for its versions), list EVERY generation, trim, special edition and performance version of that model (for example every Aventador: LP 700-4, Roadster, S, SV, SVJ, Ultimae, plus limited editions), oldest to newest. Only add rivals if asked or if the model has few versions.
 - If it is a description, list the cars that best fit it.${exclude.length ? `\nDo NOT include any of these, they are already shown: ${exclude.slice(0, 80).join('; ')}.` : ''}
 year = one model year (a single number as a string). paint = the car's most iconic colour. value = typical current US market value in USD in average condition. msrpNew = original US base price in USD.
 Reply ONLY one JSON object: {"results":[${LIST_FIELDS}, ...]}`;
@@ -189,7 +189,7 @@ export default {
       if (!q) return reply({ error: 'empty query' }, 400);
       const exclude = Array.isArray(body.exclude) ? body.exclude.filter(x => typeof x === 'string').map(x => x.slice(0, 60)) : [];
       prompt = SEARCH(q, exclude);
-      cacheId = 'search3?q=' + encodeURIComponent(q.toLowerCase().replace(/\s+/g, ' ')) + '&page=' + Math.ceil(exclude.length / 20);
+      cacheId = 'search4?q=' + encodeURIComponent(q.toLowerCase().replace(/\s+/g, ' ')) + '&page=' + Math.ceil(exclude.length / 20);
     } else if (isCar) {
       const c = body.car && typeof body.car === 'object' ? body.car : {};
       const car = { make: String(c.make || '').slice(0, 40), model: String(c.model || '').slice(0, 60), year: String(c.year || '').slice(0, 10), trim: String(c.trim || '').slice(0, 40) };

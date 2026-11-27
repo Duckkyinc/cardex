@@ -138,7 +138,7 @@ dl.spec dt{color:var(--mute)}dl.spec dd{margin:0;font-weight:600}
 .fact{background:var(--accsoft);border-radius:12px;padding:12px 14px;font-size:15px}
 .mine{display:flex;gap:12px;align-items:center;font-size:14px;color:var(--mute)}
 .mine img{width:72px;height:54px;object-fit:cover;border-radius:10px}
-.acts{display:flex;gap:10px}.acts .btn{flex:1}
+.acts{display:flex;gap:10px;flex-wrap:wrap}.acts .btn{flex:1 1 auto;padding:0 14px}
 .fix{display:flex;gap:8px}.fix .field{flex:1}
 .acct{display:inline-flex;align-items:center;gap:6px;min-height:44px;min-width:44px;justify-content:center;border-radius:999px;border:1.5px solid var(--line);padding:0 10px;font-weight:700;font-size:14px}
 .acct svg{width:20px;height:20px}.acct span:empty{display:none}
@@ -450,7 +450,7 @@ Step 2. Otherwise identify the main car as precisely as you can (make, model, ge
 Reply ONLY one JSON object: {"is_car":true,"confidence":"high|medium|low",${FIELDS.slice(1)}
 ${RULES}`;
 const LIST_FIELDS=`{"make":"Toyota","model":"Supra","year":"1998","trim":"Turbo","body":"coupe","paint":"#c8102e","value":95000,"msrpNew":40000,"wiki":"Toyota Supra"}`;
-const SEARCH=(q,ex=[])=>`You are the car encyclopedia of Cardex. The user searched: "${q.slice(0,120)}". It may be partial, misspelled or vague. Return up to 30 real production cars that match, best first, one per distinct model or generation. If it is a brand or a brand nickname (lambo, chevy, beemer, vw), list EVERY model that brand has made, current and classic, one per model, newest first. If it names one car, start with it, then its other generations, variants and rivals.${ex.length?` Do NOT include: ${ex.slice(0,80).join('; ')}.`:''} year = one model year. paint = most iconic colour (hex). value = current US market value in USD. msrpNew = original US base price.
+const SEARCH=(q,ex=[])=>`You are the car encyclopedia of Cardex. The user searched: "${q.slice(0,120)}". It may be partial, misspelled or vague. Return up to 30 real production cars that match, best first, one per distinct model or generation. If it is a brand or a brand nickname (lambo, chevy, beemer, vw), list EVERY model that brand has made, current and classic, one per model, newest first. If it names one model or asks for its versions, list EVERY generation, trim, special edition and performance version of that model, oldest to newest.${ex.length?` Do NOT include: ${ex.slice(0,80).join('; ')}.`:''} year = one model year. paint = most iconic colour (hex). value = current US market value in USD. msrpNew = original US base price.
 Reply ONLY one JSON object: {"results":[${LIST_FIELDS}]}`;
 const CAR=c=>`Give full details for this car: ${[c.year,c.make,c.model,c.trim].filter(Boolean).join(' ').slice(0,120)}.
 Reply ONLY one JSON object: ${FIELDS}
@@ -652,12 +652,15 @@ function openSheet(c,mode){
  $('fix').classList.toggle('hide',mode!=='scan');$('fixIn').value='';
  const A=$('hActs');
  if(mode==='scan')A.innerHTML='<button class="btn g" data-a="discard">Discard</button><button class="btn y" data-a="add">Add to collection</button>';
- else if(mode==='col')A.innerHTML='<button class="btn r" data-a="del">Delete</button><button class="btn y" data-a="close">Close</button>';
- else A.innerHTML='<button class="btn y" data-a="close">Close</button>';
+ else if(mode==='col')A.innerHTML='<button class="btn r" data-a="del">Delete</button><button class="btn g" data-a="versions">All versions</button><button class="btn y" data-a="close">Close</button>';
+ else A.innerHTML='<button class="btn g" data-a="versions">See all versions</button><button class="btn y" data-a="close">Close</button>';
  A.dataset.mode=mode;if(!$('sheet').open)$('sheet').showModal();$('sheet').scrollTop=0;
  if(mode==='search'&&!(c.engine||c.hp||c.fact)){$('hSpec').innerHTML='<dt>Specs</dt><dd><span class="sload" style="display:inline-flex;margin:0"><i></i></span></dd>';$('hNote').textContent='Loading specs…';loadFull(c)}}
 $('hActs').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
  if(a==='close')$('sheet').close();
+ if(a==='versions'&&sheetCar){const c=sheetCar;$('sheet').close();go('search');if(sMode!=='cars')sSeg('cars');
+  if(!$('prof').classList.contains('hide'))$('profBack').click();
+  $('sq').value=`${c.make} ${baseModel(c)||c.model} every version`.trim();runSearch()}
  if(a==='discard'){$('sheet').close();clearShot()}
  if(a==='add'&&pending){b.disabled=true;const loc=locP?await locP:null;const c={...pending,id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),photo:lastThumb,ts:Date.now(),...(loc?{loc}:{})};
   try{await save(c);$('sheet').close();clearShot();toast(`Caught! ${nameOf(c)} added`)}catch(_){toast('Couldn’t save. Try again.');b.disabled=false}}
