@@ -13,16 +13,18 @@
 
 import { checkUsername } from './names.js';
 
-const FIELDS = `{"make":"Toyota","model":"Supra","year":"1998","trim":"Turbo","body":"coupe","paint":"#c8102e","color":"Red","engine":"3.0L twin-turbo I6","hp":320,"drivetrain":"RWD","topSpeed":155,"zeroTo60":4.6,"origin":"Japan","msrpNew":40000,"value":95000,"fact":"One short fun fact.","wiki":"Toyota Supra"}`;
-const RULES = `Field rules: body is one of sedan, coupe, hatchback, suv, truck, van, convertible, supercar, wagon. paint is a hex colour. msrpNew = original US base price in USD (number). value = typical current US market value in USD in average condition (number). hp, topSpeed (mph), zeroTo60 (seconds) are numbers or null. wiki = the exact title of the English Wikipedia article for this model or generation.`;
+// Shape of a car, described as a schema (no example values, so models can't copy them).
+const FIELDS = `{"make":string,"model":string,"year":string,"trim":string,"body":"sedan|coupe|hatchback|suv|truck|van|convertible|supercar|wagon","paint":"#rrggbb","color":string,"engine":string,"hp":number|null,"drivetrain":"FWD|RWD|AWD|4WD","topSpeed":number|null,"zeroTo60":number|null,"origin":string,"msrpNew":number,"value":number,"fact":string,"wiki":string}`;
+const RULES = `Field rules: fill every field with real facts for THIS car, never placeholder text. paint is the car's colour as a hex code. msrpNew = original US base price in USD. value = typical current US market value in USD in average condition. hp, topSpeed (mph) and zeroTo60 (seconds) are numbers or null if unknown. fact = one short, true, interesting fact about this car. wiki = the exact title of the English Wikipedia article for this model or generation.`;
 const SCAN = h => `You are the recognition engine of Cardex, a game where people collect cars by photographing real ones in person.
-Step 1, anti-cheat. Decide whether this photo shows a REAL, FULL-SIZE vehicle photographed in person. Reject it if the car is a toy, die-cast, scale model, model kit, LEGO, RC car or keychain (judge scale against the surroundings: fingers, tables, carpet, shelves, packaging; very shallow depth of field; plastic sheen; simplified details), or if the photo is of a screen, monitor, TV, phone, printed photo, poster, magazine or billboard (pixel grid, moiré, bezels, screen glare, paper edges), or a video-game render, drawing or AI image. When genuinely in doubt, reject.
+Step 1, anti-cheat. Look carefully: is this a PHOTO taken in person of a REAL, FULL-SIZE vehicle?
+Reject it if: it is a drawing, cartoon, illustration, clip art, render, video-game image or AI image; or the car is a toy, die-cast, scale model, model kit, LEGO, RC car or keychain (judge scale against fingers, tables, carpet, shelves, packaging); or it is a photo of a screen, monitor, TV, phone, printed photo, poster or magazine (pixel grid, moire, bezels, glare, paper edges); or there is no vehicle. When in doubt, reject.
 If rejected reply ONLY: {"is_car":false,"kind":"toy|screen|print|render|none","reason":"short friendly reason"}
-Step 2. Otherwise identify the main car as precisely as you can (make, model, generation, likely year, trim if visible). paint = the car's actual colour in the photo.${h ? `\nThe player says this car is: "${h.slice(0, 120)}". Trust that unless the photo clearly contradicts it.` : ''}
-Reply ONLY one JSON object: {"is_car":true,"confidence":"high|medium|low",${FIELDS.slice(1)}
+Step 2. Otherwise identify the main car as precisely as you can from what you actually see (badge, grille, lights, body shape): make, model, generation, likely year, trim if visible.${h ? `\nThe player says this car is: "${h.slice(0, 120)}". Trust that unless the photo clearly contradicts it.` : ''}
+Reply ONLY one JSON object in this shape: {"is_car":true,"confidence":"high|medium|low",${FIELDS.slice(1)}
 ${RULES}`;
 const SEARCH = q => `You are the car encyclopedia of Cardex. The user searched: "${q.slice(0, 120)}". It may be partial, misspelled or vague (for example "lambo", "that old ford mustang", "blue 90s japanese sports car"). Return up to 6 real production cars that best match, most likely first. If the query names one specific car, start with it and follow with its other generations, close variants and similar rivals. paint = that car's most iconic colour.
-Reply ONLY one JSON object: {"results":[${FIELDS}]}
+Reply ONLY one JSON object in this shape: {"results":[${FIELDS}, ...]}
 ${RULES}`;
 
 const SESSION_TTL = 60 * 60 * 24 * 90; // 90 days
@@ -211,6 +213,7 @@ async function askClaude(env, prompt, image, isSearch) {
 }
 
 // Cloudflare Workers AI: free daily allowance on every account, no key needed.
+const VISION_MODEL_PRIMARY = '@cf/meta/llama-4-scout-17b-16e-instruct';
 const VISION_MODEL = '@cf/meta/llama-3.2-11b-vision-instruct';
 const TEXT_MODEL = '@cf/openai/gpt-oss-120b';
 function aiText(r) {
@@ -239,8 +242,15 @@ async function askWorkersAI(env, prompt, image, isSearch) {
     }
   };
   if (image) {
+    // Stronger model first; fall back to Llama 3.2 Vision.
+    try {
+      return aiText(await run(VISION_MODEL_PRIMARY, {
+        messages: [{ role: 'user', content: [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + image } }] }],
+        max_tokens: 700, temperature: 0.1,
+      }));
+    } catch (e) { if (e && e.status === 429) throw e; }
     const bytes = Uint8Array.from(atob(image), ch => ch.charCodeAt(0));
-    const input = { prompt, image: [...bytes], max_tokens: 700, temperature: 0.2 };
+    const input = { prompt, image: [...bytes], max_tokens: 700, temperature: 0.1 };
     try { return aiText(await run(VISION_MODEL, input)); }
     catch (e) {
       // Meta's model needs its licence accepted once per account.
