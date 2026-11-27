@@ -2,7 +2,7 @@
 //  - AI:       POST /            {mode:"scan", image, hint} | {mode:"search", query}
 //  - Accounts: POST /signup, POST /login, POST /logout, GET /me   (username + password, no email)
 //  - Cars:     GET /cars, PUT /cars/:id, DELETE /cars/:id         (needs "Authorization: Bearer <token>")
-//  - Players:  GET /users?q=prefix, GET /u/:username              (public collections, without personal photos)
+//  - Players:  GET /users?q=prefix, GET /u/:username              (public collections, without personal photos or locations)
 //
 // Settings (Cloudflare dashboard > your Worker > Settings > Variables and Secrets):
 //   ANTHROPIC_API_KEY  (secret, required)  your key from console.anthropic.com
@@ -123,7 +123,7 @@ export default {
       if (!USER_RE.test(name) || !(await KV.get('u:' + name))) return reply({ error: 'No player with that name' }, 404);
       const page = await KV.list({ prefix: `c:${name}:`, limit: 1000 });
       const cars = (await Promise.all(page.keys.map(k => KV.get(k.name, 'json')))).filter(Boolean)
-        .map(({ photo, ...car }) => car); // personal photos stay private
+        .map(({ photo, loc, ...car }) => car); // personal photos and catch locations stay private
       return reply({ username: name, cars });
     }
 

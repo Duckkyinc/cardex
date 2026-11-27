@@ -1,5 +1,5 @@
 // Caches the app shell so Cardex opens offline. Scans still need a connection.
-const CACHE = 'cardex-v4';
+const CACHE = 'cardex-v5';
 const SHELL = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
