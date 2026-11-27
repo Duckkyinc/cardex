@@ -536,10 +536,13 @@ async function startCam(){
  if(stream)return true;if(noLive||!navigator.mediaDevices?.getUserMedia){noLive=true;return false}
  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1440}},audio:false});
   video.srcObject=stream;await video.play();video.classList.remove('hide');$('idle').classList.add('hide');(W.requestIdleCallback||(f=>setTimeout(f,600)))(()=>loadDet().then(liveLoop));return true}
- catch(_){stream=null;noLive=true;$('startCam').classList.add('hide');$('idleTxt').textContent='Tap the shutter to take a photo of a real car';return false}}
+ catch(_){stream=null;noLive=true;
+  if(IN_CLAUDE){$('startCam').classList.add('hide');$('idleTxt').textContent='Tap the shutter to take a photo of a real car'}
+  else{$('idleTxt').textContent='Cardex needs your camera. Allow camera access in your browser settings, then try again.';$('startCam').textContent='Try again'}
+  return false}}
 function stopCam(){clearTimeout(liveT);$('live').classList.add('hide');if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;video.classList.add('hide');if($('shot').classList.contains('hide'))$('idle').classList.remove('hide')}}
 async function autoCam(){try{const p=await navigator.permissions?.query({name:'camera'});if(p&&p.state==='granted')startCam()}catch(_){}}
-$('startCam').onclick=()=>startCam();
+$('startCam').onclick=()=>{noLive=false;startCam()};
 function canvasFrom(src,w,h,max){const s=Math.min(1,max/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*s);c.height=Math.round(h*s);c.getContext('2d').drawImage(src,0,0,c.width,c.height);return c}
 async function useFrame(src,w,h){
  locP=getLoc();
@@ -553,7 +556,9 @@ $('shutter').onclick=async()=>{
  if(busy)return;$('msg').classList.add('hide');
  if(stream&&video.videoWidth){useFrame(video,video.videoWidth,video.videoHeight);return}
  if(!noLive&&await startCam())return;
- $('camIn').click()};
+ // Photos are only ever taken inside Cardex, so nothing is saved to the camera roll.
+ // (The Claude preview can't use the live camera, so it falls back to the phone's camera there.)
+ if(IN_CLAUDE)$('camIn').click();else showMsg('Camera is off','Allow camera access for Cardex in your browser settings, then tap Try again.')};
 $('camIn').addEventListener('click',()=>loadDet());
 $('camIn').addEventListener('change',async e=>{
  const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
