@@ -714,7 +714,7 @@ $('hActs').addEventListener('click',async e=>{const b=e.target.closest('button')
  if(a==='close')$('sheet').close();
  if(a==='versions'&&sheetCar){const c=sheetCar;$('sheet').close();go('search');if(sMode!=='cars')sSeg('cars');
   if(!$('prof').classList.contains('hide'))$('profBack').click();
-  $('sq').value=`${c.make} ${baseModel(c)||c.model} every version`.trim();runSearch()}
+  $('sq').value=`${c.make} ${baseModel(c)||c.model}`.trim();runSearch()}
  if(a==='discard'){$('sheet').close();clearShot()}
  if(a==='add'&&pending){b.disabled=true;const loc=locP?await locP:null;const c={...pending,id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),photo:lastThumb,ts:Date.now(),...(loc?{loc}:{})};
   try{await save(c);$('sheet').close();clearShot();toast(`Caught! ${nameOf(c)} added`)}catch(_){toast('Couldn’t save. Try again.');b.disabled=false}}
@@ -771,10 +771,10 @@ const DB_PAGE=24;
 const tidy=n=>/^[A-Z0-9 -]{4,}$/.test(n)&&/[A-Z]{4}/.test(n)?n.toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase()):n;
 async function dbSearch(q){
  if(IN_CLAUDE||!BASE)return null;
- try{const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);
+ try{const c=new AbortController(),t=setTimeout(()=>c.abort(),40000);
   const r=await fetch(BASE+'/db',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({query:q}),signal:c.signal}).then(r=>r.json()).finally(()=>clearTimeout(t));
   if(!r||!r.matched||!Array.isArray(r.results)||!r.results.length)return null;
-  return r.results.map(m=>({make:String(m.make||''),model:tidy(String(m.model||'')),year:String(m.yearTo||''),yearFrom:+m.yearFrom||0,yearTo:+m.yearTo||0,
+  return r.results.map(m=>({make:String(m.make||''),model:tidy(String(m.model||'')),year:String(m.yearFrom&&m.yearTo?Math.round((m.yearFrom+m.yearTo)/2):m.yearTo||''),yearFrom:+m.yearFrom||0,yearTo:+m.yearTo||0,
    body:['suv','truck'].includes(m.body)?m.body:'sedan',paint:'#8a8f98',wiki:'',db:true,trim:''}))}catch(_){return null}}
 // Every model of the brand is kept in results, so sort and filters work on all of them; only DB_PAGE more are drawn at a time.
 function showDb(list,me){
@@ -791,7 +791,7 @@ function setDbControls(on){
 async function runSearch(){
  const q=$('sq').value.trim();if(!q)return;$('sq').blur();const me=++sCtl;
  $('sErr').classList.add('hide');$('sGrid').innerHTML='<p class="sload" id="sLoad" style="grid-column:1/-1"><i></i><span>Looking up cars…</span></p>'+Array(6).fill('<div class="sk"></div>').join('');
- const steps=['Looking up cars…','Finding the closest matches…','Checking specs and prices…','Almost there…'];let si=0;clearInterval(runSearch.t);
+ const steps=['Looking up cars…','Finding every version…','Checking years and photos…','Almost there…'];let si=0;clearInterval(runSearch.t);
  runSearch.t=setInterval(()=>{const el=$('sLoad');if(!el||me!==sCtl){clearInterval(runSearch.t);return}si=Math.min(si+1,steps.length-1);el.querySelector('span').textContent=steps[si]},3500);
  results=[];lastQ=q;dbMode=false;dbAll=[];$('sBar').classList.add('hide');$('sShown').classList.add('hide');
  ['sEra','sBody','sPrice'].forEach(id=>$(id).value='');$('sSort').value='best';
@@ -843,7 +843,7 @@ function streamFeed(me,startEmpty=true){
   async done(){await flush()}}}
 function finishResults(){const g=$('sGrid');if(viewActive()&&g.querySelector('.sk')){renderSearch(false);return}g.querySelectorAll('.sk').forEach(x=>x.remove());g.querySelector('#sMore')?.remove();
  if(dbMode){const left=(renderSearch.total||0)-dbShown;if(left>0)g.insertAdjacentHTML('beforeend',`<button class="btn g more" id="sMore" style="grid-column:1/-1">Show more (${left} more)</button>`);
-  if(!g.querySelector('.dbsrc'))g.insertAdjacentHTML('beforeend','<p class="note dbsrc" style="grid-column:1/-1;margin:4px 0 0">'+results.length+' models, from classics to today. Tap a car for specs and price.</p>');return}
+  if(!g.querySelector('.dbsrc'))g.insertAdjacentHTML('beforeend','<p class="note dbsrc" style="grid-column:1/-1;margin:4px 0 0">'+results.length+' versions, from classics to today. Tap a car for specs and price.</p>');return}
  if(results.length>=8)g.insertAdjacentHTML('beforeend',`<button class="btn g more" id="sMore" style="grid-column:1/-1">Show more</button>`)}
 function drawResults(loading){renderSearch(loading)}
 let lastQ='';

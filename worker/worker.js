@@ -503,6 +503,40 @@ Reply with JSON only: {"models":[{"model":"name","from":year,"to":year,"body":"c
   return (j && Array.isArray(j.models) ? j.models : []).map(m => ({ model: String(m.model || '').trim().slice(0, 40), from: +m.from || 0, to: +m.to || 0, body: m.body }))
     .filter(m => m.model && !/concept|prototype|race|\bgt3\b|\bcup\b/i.test(m.model) && m.from >= 1885 && m.from <= now && (!m.to || (m.to >= m.from && m.to <= now)));
 }
+// Every version of each model (generations plus notable variants), made once by the free AI and kept for 30 days.
+async function versionBatch(env, make, batch) {
+  const prompt = `List every version of these ${make} models: each generation plus its notable variants (performance, special and limited editions, Spyder/Roadster versions). Up to 8 per model, oldest first. Real production cars only.
+Models (years sold): ${batch.map(m => `${m.model} ${m.yearFrom || '?'}-${m.yearTo || '?'}`).join('; ')}
+Reply with one line per version and nothing else, in this form:
+Model | Full version name | first year | last year`;
+  const text = await Promise.race([askChain(env, prompt, null, true), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 22000))]);
+  const now = new Date().getFullYear() + 1, byKey = new Map(batch.map(m => [norm(m.model), m])), out = new Map();
+  for (const line of String(text).split('\n')) {
+    const p = line.replace(/^[\s*\-\d.)]+/, '').split('|').map(x => x.trim().replace(/\*+/g, ''));
+    if (p.length < 4) continue;
+    const m = byKey.get(norm(p[0])); if (!m) continue;
+    let name = p[1].slice(0, 48); const from = parseInt(p[2]) || 0, to = /present|today|now|current/i.test(p[3]) ? now - 1 : parseInt(p[3]) || from;
+    if (!name || from < 1885 || from > now || to < from || to > now) continue;
+    if (!norm(name).includes(norm(m.model).split(' ')[0])) name = m.model + ' ' + name;
+    const list = out.get(m) || []; if (list.length < 8 && !list.some(v => norm(v.model) === norm(name))) list.push({ ...m, model: name, base: m.model, yearFrom: from, yearTo: to, extra: undefined });
+    out.set(m, list);
+  }
+  return out;
+}
+async function withVersions(env, ctx, make, models, cacheId) {
+  const key = new Request('https://cardex-cache.local/vers/v1/' + encodeURIComponent(cacheId));
+  const hit = await caches.default.match(key);
+  if (hit) return hit.json();
+  const use = models.slice(0, 120), batches = [];
+  for (let i = 0; i < use.length; i += 10) batches.push(use.slice(i, i + 10));
+  const done = await Promise.all(batches.map(b => versionBatch(env, make, b).catch(() => null)));
+  const found = new Map(); done.forEach(d => d && d.forEach((v, k) => found.set(k, v)));
+  const out = [];
+  for (const m of models) { const v = found.get(m); if (v && v.length) out.push(...v.sort((a, b) => b.yearFrom - a.yearFrom)); else out.push(m); }
+  const ok = done.filter(Boolean).length >= Math.ceil(batches.length * 0.8);
+  if (found.size) ctx.waitUntil(caches.default.put(key, new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=' + (ok ? 2592000 : 900) } })));
+  return out;
+}
 async function dbSearch(query, ctx, env) {
   let q = norm(query);
   for (const [k, v] of Object.entries(NICK)) if (q === k || q.startsWith(k + ' ')) { q = v + q.slice(k.length); break; }
@@ -556,7 +590,10 @@ async function dbSearch(query, ctx, env) {
     caches.default.put(xKey, new Response(JSON.stringify(list), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=' + (list.length ? 2592000 : 3600) } }))).catch(() => {}));
   models.sort((a, b) => b.yearTo - a.yearTo || (b.yearTo - b.yearFrom) - (a.yearTo - a.yearFrom) || a.model.localeCompare(b.model));
   const words = rest ? rest.split(' ') : [];
-  const results = words.length ? models.filter(m => { const n = norm(m.model); return words.every(w => n.includes(w)); }) : models;
+  let results = words.length ? models.filter(m => { const n = norm(m.model); return words.every(w => n.includes(w)); }) : models;
+  // Show every version (generations and variants), not just one card per model.
+  if (env && results.length) results = await withVersions(env, ctx, titleCase(make), results, key + '|' + results.map(m => norm(m.model)).sort().join(',')).catch(() => results);
+  if (words.length) results = results.filter(m => { const n = norm(m.base || m.model); return words.every(w => n.includes(w)) || words.every(w => norm(m.model).includes(w)); });
   return { matched: true, make: titleCase(make), query: rest, results, source: 'NHTSA' };
 }
 function titleCase(s) { return String(s).toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase()).replace(/\bBmw\b/, 'BMW').replace(/\bGmc\b/, 'GMC').replace(/\bMini\b/, 'MINI').replace(/-Benz/, '-Benz').replace(/\bAmc\b/, 'AMC').replace(/^Delorean$/, 'DeLorean'); }
