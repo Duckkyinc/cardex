@@ -534,7 +534,7 @@ async function sync(){
   const merged=cloud.filter(c=>c&&c.id&&!gone.has(c.id)).concat(cars.filter(c=>c._dirty&&!have.has(c.id)));
   if(idb)await tx('readwrite',s=>{s.clear();merged.forEach(c=>s.put(c))});cars=merged;renderCol();
  }catch(e){if(tok)syncErr='Couldn’t reach your account. Your cars are safe on this phone and will sync later.'}
- finally{syncing=false;status()}}
+ finally{syncing=false;status();if(tok&&!syncErr&&(cars.some(c=>c._dirty)||delQ().length))setTimeout(sync,800)}}
 function status(){
  $('acctBtn').classList.toggle('hide',IN_CLAUDE||!BASE);$('acctName').textContent=tok?uname:'';
  $('banner').textContent=syncErr||(tok?(syncing?'Syncing…':`Saved to your account, ${uname}.`):(IN_CLAUDE||!BASE)?'Saved on this device only.':'Saved on this phone only. Tap the profile button to make an account and back it up.');

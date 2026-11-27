@@ -117,11 +117,14 @@ async function handle(request, env, ctx) {
       if (password.length < 6 || password.length > 200) return reply({ error: 'Passwords need at least 6 characters' }, 400);
 
       if (path === '/signup') {
+        const lim = await dailyLimit(request, 'signup', env);
+        if (lim.over) return reply({ error: 'Too many new accounts from this network today. Try again tomorrow.' }, 429);
         const bad = checkUsername(username);
         if (bad) return reply({ error: bad }, 400);
         if (await KV.get('u:' + username)) return reply({ error: 'That username is taken' }, 409);
         const salt = randHex(16);
         await KV.put('u:' + username, JSON.stringify({ salt, hash: await hashPassword(password, salt), created: Date.now() }));
+        ctx.waitUntil(lim.use());
         return startSession(username);
       }
 
@@ -181,6 +184,11 @@ async function handle(request, env, ctx) {
       }
       const id = path.slice('/cars/'.length);
       if (!ID_RE.test(id)) return reply({ error: 'bad id' }, 400);
+      if (request.method === 'PUT' || request.method === 'DELETE') {
+        const lim = await dailyLimit(request, 'write', env);
+        if (lim.over) return reply({ error: 'Too many changes today. Your cars are safe on this phone and will sync tomorrow.', code: 'daily_limit' }, 429);
+        ctx.waitUntil(lim.use());
+      }
       if (request.method === 'PUT') {
         const text = await request.text();
         if (text.length > 300_000) return reply({ error: 'car too large' }, 413);
@@ -423,7 +431,9 @@ async function streamSearch(env, ctx, prompts, cacheKey, cors) {
 // ---------- NHTSA vPIC (free US government vehicle database) ----------
 const VPIC = 'https://vpic.nhtsa.dot.gov/api/vehicles/';
 const NICK = { lambo: 'lamborghini', chevy: 'chevrolet', chev: 'chevrolet', vw: 'volkswagen', volks: 'volkswagen', beemer: 'bmw', bimmer: 'bmw', merc: 'mercedes-benz', benz: 'mercedes-benz', mercedes: 'mercedes-benz', caddy: 'cadillac', alfa: 'alfa romeo', aston: 'aston martin', rolls: 'rolls-royce', 'land rover': 'land rover', range: 'land rover', vette: 'chevrolet corvette', stang: 'ford mustang', ferarri: 'ferrari', porshe: 'porsche', lambourghini: 'lamborghini', toyta: 'toyota', mclaren: 'mclaren', gmc: 'gmc', mopar: 'dodge' };
-const JUNK = /chassis|trailer|\bllc\b|\binc\b|tank|\bbus\b|motorhome|motor home|stripped|cutaway|commercial|tractor|incomplete|\bcab\b|ambulance|hearse|limo|fire|step van|\bglider\b|\bf-?[5-9]\d0\b|\b[ef]-?[4-9]50\b|^\d{3,}$/i;
+const JUNK = /chassis|trailer|\bllc\b|\binc\b|tank|\bbus\b|motorhome|motor home|stripped|cutaway|commercial|tractor|incomplete|\bcab\b|ambulance|hearse|limo|fire|step van|\bglider\b|\bf-?[5-9]\d0\b|\b[ef]-?[4-9]50\b/i;
+// Generic or kit-car entries like "'34", "Classic Sedan", "Roadster" are not real models of the brand.
+const GENERIC = /^['"]|^(?:classic|cordova|malibu|custom|street|hot ?rod|vintage|replica|kit)?\s*(?:sedan|coupe|roadster|pickup|wagon|hatchback|truck|convertible|tudor|fordor)s?$/i;
 const norm = t => t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 // Fetch from the government API, letting Cloudflare's edge cache it (keeps sub-requests low).
 async function cachedJson(url, ctx, maxAge = 2592000) {
@@ -448,7 +458,7 @@ async function dbSearch(query, ctx) {
   if (!make) return { matched: false };
   const rest = q.slice(norm(make).length).trim();
 
-  const cacheKey = new Request('https://cardex-cache.local/vpic-make/v1/' + encodeURIComponent(norm(make)));
+  const cacheKey = new Request('https://cardex-cache.local/vpic-make/v2/' + encodeURIComponent(norm(make)));
   let models;
   const hit = await caches.default.match(cacheKey);
   if (hit) models = await hit.json();
@@ -459,7 +469,7 @@ async function dbSearch(query, ctx) {
     const byName = new Map();
     const add = (list, body) => (list.Results || []).forEach(r => {
       const name = String(r.Model_Name || '').trim();
-      if (!name || JUNK.test(name)) return;
+      if (!name || JUNK.test(name) || GENERIC.test(name)) return;
       if (!byName.has(name)) byName.set(name, { make: titleCase(make), model: name, body, years: [] });
     });
     add(cars, ''); add(mpvs, 'suv'); add(trucks, 'truck');
@@ -583,7 +593,7 @@ async function askOpenAIStyle(name, url, key, model, prompt, image, long, plainI
 
 // ---------- fair-use daily limits (per internet address) ----------
 // Counts live in Cloudflare's edge cache (free, no storage writes). They are approximate, which is fine for fair use.
-const DAILY_LIMITS = { scan: 40, search: 60, car: 150 };
+const DAILY_LIMITS = { scan: 40, search: 60, car: 150, signup: 5, write: 300 };
 async function dailyLimit(request, kind, env) {
   const max = Number(env['LIMIT_' + kind.toUpperCase()]) || DAILY_LIMITS[kind] || 100;
   const ip = request.headers.get('CF-Connecting-IP') || 'local';
