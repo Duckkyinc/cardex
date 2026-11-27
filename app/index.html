@@ -179,6 +179,7 @@ dl.spec dt{color:var(--mute)}dl.spec dd{margin:0;font-weight:600}
 .me{width:18px;height:18px;border-radius:50%;background:#2f7cf6;border:3px solid #fff;box-shadow:0 0 0 8px #2f7cf633}
 .leaflet-popup-content{margin:10px 12px;font:14px/1.4 Archivo,system-ui,sans-serif}
 .leaflet-popup-content b{display:block;font-size:15px}
+.pop-rm{background:transparent!important;color:#ff8a7a!important;border:1.5px solid #ff8a7a55!important;margin-top:6px!important}
 .pop-btn{margin-top:8px;min-height:36px;padding:0 14px;border-radius:10px;background:var(--acc);color:var(--accink);font-weight:700;width:100%}
 .myshot{position:relative;display:block;width:100%;aspect-ratio:4/3;border-radius:16px;overflow:hidden;background:var(--vf);padding:0}
 .myshot img{width:100%;height:100%;object-fit:cover;display:block}
@@ -920,7 +921,12 @@ function drawPins(){
   const icon=L.divIcon({className:'',html:`<div class="pin${r==='divine'?' holo':''}" style="--rc:${esc(col)};--rb:var(--${r}-bg)"><div class="pin-in"><div>${face}</div></div></div>`,iconSize:[46,56],iconAnchor:[23,54],popupAnchor:[0,-50]});
   const box=document.createElement('div');box.className='pop-car';box.innerHTML=cover(c);
   const b=document.createElement('b');b.textContent=nameOf(c);const y=document.createElement('span');y.textContent=[c.year,r[0].toUpperCase()+r.slice(1),short(c.value)].filter(Boolean).join(' · ');
-  const btn=document.createElement('button');btn.className='pop-btn';btn.textContent='View car';btn.onclick=()=>{map.closePopup();openSheet(c,'col')};box.append(b,y,btn);
+  const btn=document.createElement('button');btn.className='pop-btn';btn.textContent='View car';btn.onclick=()=>{map.closePopup();openSheet(c,'col')};
+  // Remove just the pin (the car stays in the collection). Tap twice to confirm.
+  const rm=document.createElement('button');rm.className='pop-btn pop-rm';rm.textContent='Remove pin';
+  rm.onclick=async()=>{if(!rm.dataset.arm){rm.dataset.arm=1;rm.textContent='Tap again to remove';return}
+   rm.disabled=true;const {loc,...rest}=c;try{await save(rest);map.closePopup();toast('Pin removed');drawPins()}catch(_){rm.disabled=false;rm.textContent='Couldn’t remove. Try again'}};
+  box.append(b,y,btn,rm);
   L.marker([c.loc.lat,c.loc.lng],{icon,title:nameOf(c)}).bindPopup(box,{closeButton:false}).addTo(mapLayer)});
  pins=pinned;fitPins(false);
  $('mapCount').textContent=pinned.length?pinned.length+' pinned':'';
