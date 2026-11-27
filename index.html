@@ -241,7 +241,7 @@ if (!isPhone) {
   s.onerror = () => $('qr').classList.add('hide');
   document.head.appendChild(s);
 }
-if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(() => {}));
 }
 </script>
 </body>

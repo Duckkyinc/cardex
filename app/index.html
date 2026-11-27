@@ -965,7 +965,11 @@ $('iosDlg').addEventListener('click',e=>{if(e.target===$('iosDlg'))$('iosDlg').c
  [78,246].map(x=>`<circle cx="${x}" cy="104" r="15" stroke="#ffffffb3" stroke-width="2.5"/><circle cx="${x}" cy="104" r="5" fill="#ffffff66"/>`).join('')}
 renderCol();initStore();
 (async()=>{if(IN_CLAUDE){const s=await use('sample');const l=s?await s.limits().catch(()=>null):null;sample=s;canImg=!!l?.images}})();
-if(!IN_CLAUDE&&'serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('../sw.js',{scope:'../'}).catch(()=>{}));
+if(!IN_CLAUDE&&'serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('../sw.js',{scope:'../',updateViaCache:'none'}).then(r=>{
+ // When an update is installed, reload once so the newest version shows right away.
+ let reloaded=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(reloaded||!navigator.serviceWorker.controller)return;reloaded=true;if(!$('sheet').open&&!busy)location.reload()});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})});
+}).catch(()=>{}));
 autoCam();
 }
 </script>

@@ -1,6 +1,6 @@
 // Cardex service worker: opens instantly and offline, and keeps car photos,
 // map tiles and libraries on the phone so they load immediately the next time.
-const VERSION = 'v38';
+const VERSION = 'v39';
 const SHELL = 'cardex-shell-' + VERSION;
 const IMAGES = 'cardex-img';      // Wikipedia car photos
 const TILES = 'cardex-tiles';     // map tiles
@@ -37,7 +37,8 @@ async function cacheFirst(req, name) {
 async function networkFirst(req) {
   const c = await caches.open(SHELL);
   try {
-    const res = await fetch(req);
+    // Always ask the server for the newest version (GitHub lets phones reuse pages for 10 minutes otherwise).
+    const res = await fetch(req, { cache: 'no-cache' });
     if (res.ok) c.put(req, res.clone());
     return res;
   } catch {
