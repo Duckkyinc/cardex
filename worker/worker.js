@@ -5,10 +5,13 @@
 //  - Players:  GET /users?q=prefix, GET /u/:username              (public collections, without personal photos or locations)
 //
 // Settings (Cloudflare dashboard > your Worker > Settings > Variables and Secrets):
-//   GEMINI_API_KEY     (secret, optional)  free key from aistudio.google.com: tried first
-//   GROQ_API_KEY       (secret, optional)  free key from console.groq.com: last backup
+//   GEMINI_API_KEY     (secret, optional)  free key from aistudio.google.com/apikey
+//   MISTRAL_API_KEY    (secret, optional)  free key from console.mistral.ai/api-keys
+//   GROQ_API_KEY       (secret, optional)  free key from console.groq.com/keys
+//   OPENROUTER_API_KEY (secret, optional)  free key from openrouter.ai/keys
 //   ANTHROPIC_API_KEY  (secret, optional)  a paid Claude key; if set it is used before everything else
-// AI order: Claude (if set) -> Gemini (free) -> Cloudflare Workers AI (free, bound as AI) -> Groq (free).
+// AI order (best first): Claude -> Gemini -> Mistral -> Groq -> Cloudflare Workers AI (always on) -> OpenRouter.
+// Each one is used only if its key is set.
 // When one is out of free uses for the day or fails, the next one answers automatically.
 //   ALLOWED_ORIGIN     (text, recommended) e.g. https://duckkyinc.github.io  so only your site can use it
 //   MODEL              (text, optional)    defaults to claude-sonnet-5-5
@@ -472,8 +475,12 @@ async function askChain(env, prompt, image, long) {
   const chain = [];
   if (env.ANTHROPIC_API_KEY) chain.push(['claude', () => askClaude(env, prompt, image, long)]);
   if (env.GEMINI_API_KEY) chain.push(['gemini', () => askGemini(env, prompt, image, long)]);
-  if (env.AI) chain.push(['cf', () => askWorkersAI(env, prompt, image, long)]);
+  if (env.MISTRAL_API_KEY) chain.push(['mistral', () => askOpenAIStyle('mistral', 'https://api.mistral.ai/v1/chat/completions', env.MISTRAL_API_KEY,
+    env.MISTRAL_MODEL || (image ? 'mistral-medium-latest' : 'mistral-small-latest'), prompt, image, long, true)]);
   if (env.GROQ_API_KEY) chain.push(['groq', () => askGroq(env, prompt, image, long)]);
+  if (env.AI) chain.push(['cf', () => askWorkersAI(env, prompt, image, long)]);
+  if (env.OPENROUTER_API_KEY) chain.push(['openrouter', () => askOpenAIStyle('openrouter', 'https://openrouter.ai/api/v1/chat/completions', env.OPENROUTER_API_KEY,
+    env.OPENROUTER_MODEL || 'openrouter/free', prompt, image, long, false)]);
   let lastErr = null, busy = false;
   for (const [id, run] of chain) {
     if (resting(id)) continue;
@@ -528,4 +535,21 @@ async function askGroq(env, prompt, image, long) {
   if (!res.ok) throw await httpErr('groq', res);
   const data = await res.json();
   return data.choices?.[0]?.message?.content || '';
+}
+
+
+// Any OpenAI-style chat API (Mistral, OpenRouter). Mistral takes image_url as a plain string.
+async function askOpenAIStyle(name, url, key, model, prompt, image, long, plainImageUrl) {
+  const dataUrl = image ? 'data:image/jpeg;base64,' + image : null;
+  const content = image ? [{ type: 'text', text: prompt }, { type: 'image_url', image_url: plainImageUrl ? dataUrl : { url: dataUrl } }] : prompt;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key, 'HTTP-Referer': 'https://duckkyinc.github.io/cardex/', 'X-Title': 'Cardex' },
+    body: JSON.stringify({ model, messages: [{ role: 'user', content }], temperature: 0.2, max_tokens: long ? 4000 : 900 }),
+  });
+  if (res.status === 429 || res.status === 402) throw Object.assign(new Error(name + ' quota'), { status: 429 });
+  if (!res.ok) throw await httpErr(name, res);
+  const data = await res.json();
+  const c = data.choices?.[0]?.message?.content;
+  return Array.isArray(c) ? c.map(x => x.text || '').join('') : (c || '');
 }

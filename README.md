@@ -11,6 +11,8 @@ Photograph real cars and collect them. Cardex identifies the make, model and yea
 - **Free car check:** a TensorFlow.js model on the phone rejects shots with no car before anything is sent to the AI.
 
 - **App:** a static web app (`index.html`) hosted on GitHub Pages. It installs to your home screen and your collection is saved on your phone.
+- **Free AI stack:** scans use the best free AI that has uses left, in this order: Gemini → Mistral → Groq → Cloudflare Workers AI (always on) → OpenRouter. Add any of their free keys as Cloudflare secrets (`GEMINI_API_KEY`, `MISTRAL_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`) and they join automatically.
+- **Search:** brands and models come from the free NHTSA government database; descriptions use the AI stack.
 - **Scanning and search:** a small Cloudflare Worker (`worker/worker.js`) sends the photo to Claude. Your Anthropic API key stays in the Worker and never appears in the app.
 
 ## Setup
