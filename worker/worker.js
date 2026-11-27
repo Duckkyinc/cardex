@@ -48,7 +48,7 @@ function same(a, b) { // constant-time string compare
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, '') || '/';
     const origin = request.headers.get('Origin') || '';
@@ -183,6 +183,11 @@ export default {
       prompt = SCAN(typeof body.hint === 'string' ? body.hint : '');
     }
 
+    const cacheKey = isSearch ? new Request('https://cardex-cache.local/search?q=' + encodeURIComponent(body.query.trim().toLowerCase().replace(/\s+/g, ' '))) : null;
+    if (cacheKey) {
+      const hit = await caches.default.match(cacheKey);
+      if (hit) return new Response(hit.body, { headers: { ...cors, 'content-type': 'application/json', 'x-cardex-cache': 'hit' } });
+    }
     let text;
     try {
       text = env.ANTHROPIC_API_KEY ? await askClaude(env, prompt, image, isSearch) : await askWorkersAI(env, prompt, image, isSearch);
@@ -191,8 +196,13 @@ export default {
       return reply({ error: 'AI request failed', detail: String(e && e.message || e).slice(0, 300) }, 502);
     }
     const m = String(text || '').match(/\{[\s\S]*\}/);
-    try { return reply(JSON.parse(m ? m[0] : text)); }
+    let data;
+    try { data = JSON.parse(m ? m[0] : text); }
     catch { return reply({ error: 'could not parse model reply', detail: String(text || '').slice(0, 300) }, 502); }
+    if (cacheKey && Array.isArray(data.results) && data.results.length) {
+      ctx.waitUntil(caches.default.put(cacheKey, new Response(JSON.stringify(data), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=604800' } })));
+    }
+    return reply(data);
   },
 };
 
@@ -215,7 +225,7 @@ async function askClaude(env, prompt, image, isSearch) {
 // Cloudflare Workers AI: free daily allowance on every account, no key needed.
 const VISION_MODEL_PRIMARY = '@cf/meta/llama-4-scout-17b-16e-instruct';
 const VISION_MODEL = '@cf/meta/llama-3.2-11b-vision-instruct';
-const TEXT_MODEL = '@cf/openai/gpt-oss-120b';
+const TEXT_MODEL = '@cf/openai/gpt-oss-20b';
 function aiText(r) {
   if (!r) return '';
   if (typeof r === 'string') return r;
