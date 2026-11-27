@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Cardex</title>
-<meta name="theme-color" content="#111317">
+<meta name="theme-color" content="#0f1114">
+<meta name="color-scheme" content="dark">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -23,7 +24,7 @@
    PICTURE: the live viewfinder with soft white corner brackets and a big shutter.
    COLOUR and TYPE: asphalt and white, a calm racing blue for action, rarity colours on cards; Archivo, expanded for titles.
    LAYOUT: one view at a time over a fixed bottom tab bar: Camera, Collection, Search. */
-:root{color-scheme:light dark;
+:root{color-scheme:dark;
 --bg:light-dark(#f3f4f6,#0f1114);--panel:light-dark(#ffffff,#1a1d22);--ink:light-dark(#111317,#f2f3f5);
 --mute:light-dark(#6a707a,#959ca6);--line:light-dark(#e3e5e9,#2a2e35);--acc:#1f3fae;--acctxt:light-dark(#1f3fae,#8aa2ec);--accink:#ffffff;--accsoft:light-dark(#eaeef9,#1a2036);--vf:#111317;
 --common:#6b7280;--uncommon:#22c55e;--rare:#2f9bff;--epic:#ff2e93;--legendary:#f2b300;--mythic:#c8102e;--divine:#a78bfa;
@@ -32,7 +33,7 @@
 --holo:linear-gradient(60deg,#f7c948,#ff6fae,#a78bfa,#38bdf8,#f7c948,#ff6fae,#a78bfa,#38bdf8,#f7c948);
 --common-ink:#fff;--uncommon-ink:#052e16;--rare-ink:#021b33;--epic-ink:#3a0020;--legendary-ink:#2b1d00;--mythic-ink:#fff;--divine-ink:#1b1530;
 --top:env(safe-area-inset-top,0px);--bot:env(safe-area-inset-bottom,0px)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root,:root[data-theme]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-stretch:125%;font-weight:850;line-height:1.05;margin:0;text-wrap:balance}
@@ -705,7 +706,7 @@ function loadLeaflet(){return leafP||(leafP=(async()=>{await Promise.all([loadCs
  await loadScript('https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js').catch(()=>{})})())}
 async function showMap(){
  try{await loadLeaflet()}catch(_){$('mapNote').textContent='The map couldn’t load. Check your connection.';return}
- const L=W.L,dark=matchMedia('(prefers-color-scheme: dark)').matches;
+ const L=W.L,dark=true;
  if(!map){map=L.map('map',{zoomControl:false,attributionControl:true}).setView([39.5,-98.35],3);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,className:dark?'tiles-dark':'tiles-light',
    attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
