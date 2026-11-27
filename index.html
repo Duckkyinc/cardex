@@ -69,11 +69,11 @@ button{cursor:pointer;background:none;border:0;padding:0}
 .btn.y{background:var(--acc);color:var(--accink)}.btn.g{border:1.5px solid var(--line)}.btn.r{color:light-dark(#b42318,#ff8a7a);border:1.5px solid var(--line)}
 .btn[disabled]{opacity:.5}
 .field{min-height:48px;padding:0 14px;border-radius:14px;border:1.5px solid var(--line);background:var(--panel);width:100%}
-.cv{position:relative;aspect-ratio:4/3;overflow:hidden;background:radial-gradient(120% 90% at 50% 100%,color-mix(in srgb,var(--rc,var(--common)) 30%,transparent),transparent 70%),light-dark(#eef0f3,#22262c)}
+.cv{position:relative;aspect-ratio:4/3;overflow:hidden;background:light-dark(#eef0f3,#22262c)}
 .cv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .cv svg{position:absolute;inset:8% 4% 6%;width:92%;height:86%}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:12px}
-.card{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden;text-align:left;display:flex;flex-direction:column}
+.card{position:relative;border:3px solid transparent;background:linear-gradient(var(--panel),var(--panel)) padding-box,var(--rb,var(--line)) border-box;border-radius:16px;overflow:hidden;text-align:left;display:flex;flex-direction:column}
 .card .bd{padding:9px 11px 11px;display:grid;gap:2px}
 .card h4{margin:0;font-size:15px;font-weight:750;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .card .mt{display:flex;justify-content:space-between;gap:6px;font-size:13px;color:var(--mute)}
@@ -115,7 +115,7 @@ dialog{border:0;padding:0;background:var(--panel);color:var(--ink);width:100%;ma
 @media(min-width:700px){dialog{border-radius:22px;margin:auto}}
 dialog::backdrop{background:#000a}
 .sh{padding:16px 18px calc(18px + var(--bot));display:grid;gap:14px}
-.sh .cv{border-radius:16px}
+.sh .cv,.sh .myshot{border-radius:16px;border:3px solid transparent;background:linear-gradient(light-dark(#eef0f3,#22262c),light-dark(#eef0f3,#22262c)) padding-box,var(--rb,var(--line)) border-box}
 .credit{position:absolute;right:8px;bottom:6px;font-size:11px;color:#fff;background:#0007;border-radius:6px;padding:1px 6px;z-index:2}
 .top{display:flex;justify-content:space-between;gap:10px;align-items:start}
 .top h3{font-size:24px}.yr{color:var(--mute);font-weight:600;margin-top:4px}
@@ -542,7 +542,7 @@ function openSheet(c,mode){
   :cover(c,true).replace('class="cv"','class="cv" id="hHero"');
  if(shot)$('hHero').onclick=()=>{$('vImg').src=c.photo;$('vCap').textContent=nameOf(c)+(when?' · caught '+when:'')+(c.loc?' · pinned on your map':'');$('viewer').showModal()};
  $('hName').textContent=nameOf(c);$('hYear').textContent=[c.year,c.trim].filter(Boolean).join(' · ');
- const r=rarOf(c);$('hTier').textContent=tierNote(r);$('hRare').textContent=r;$('hRare').style.background=`var(--${r}-bg)`;$('hRare').style.color=`var(--${r}-ink)`;
+ const r=rarOf(c);$('hHero').style.setProperty('--rb',`var(--${r}-bg)`);$('hTier').textContent=tierNote(r);$('hRare').textContent=r;$('hRare').style.background=`var(--${r}-bg)`;$('hRare').style.color=`var(--${r}-ink)`;
  $('hVal').textContent=money(c.value);$('hMsrp').textContent=money(c.msrpNew);$('hSpec').innerHTML=specRows(c);
  $('hFact').textContent=c.fact||'';$('hFact').classList.toggle('hide',!c.fact);
  const mine=false;$('hMine').classList.toggle('hide',true);
@@ -571,7 +571,7 @@ $('fix').addEventListener('submit',e=>{e.preventDefault();const h=$('fixIn').val
 /* ---------- collection: paged grid, multi-select delete ---------- */
 const SORTS={new:(a,b)=>(b.ts||0)-(a.ts||0),value:(a,b)=>(b.value||0)-(a.value||0),rarity:(a,b)=>RANK[rarOf(b)]-RANK[rarOf(a)]||(b.value||0)-(a.value||0),
  year:(a,b)=>(parseInt(b.year)||0)-(parseInt(a.year)||0),name:(a,b)=>nameOf(a).localeCompare(nameOf(b))};
-function card(c,i,selMode){const r=rarOf(c);return`<button class="card${selMode&&sel.has(c.id)?' on':''}" data-i="${i}">${selMode?'<span class="tick">✓</span>':''}${cover(c)}
+function card(c,i,selMode){const r=rarOf(c);return`<button class="card${selMode&&sel.has(c.id)?' on':''}" data-i="${i}" style="--rb:var(--${r}-bg)">${selMode?'<span class="tick">✓</span>':''}${cover(c)}
  <div class="bd"><h4>${esc(nameOf(c))}</h4><div class="mt"><span><i class="dot" style="background:var(--${r}-bg)"></i>${esc(c.year)}</span><b>${esc(short(c.value))}</b></div></div></button>`}
 let view=[];
 function renderCol(){
