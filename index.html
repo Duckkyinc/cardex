@@ -24,7 +24,10 @@
 :root{color-scheme:light dark;
 --bg:light-dark(#f3f4f6,#0f1114);--panel:light-dark(#ffffff,#1a1d22);--ink:light-dark(#111317,#f2f3f5);
 --mute:light-dark(#6a707a,#959ca6);--line:light-dark(#e3e5e9,#2a2e35);--acc:#1f3fae;--acctxt:light-dark(#1f3fae,#8aa2ec);--accink:#ffffff;--accsoft:light-dark(#eaeef9,#1a2036);--vf:#111317;
---common:#8a8f98;--uncommon:#2fa36b;--rare:#1f9bd1;--epic:#c2368f;--legendary:#e89a00;--mythic:#d7263d;--divine:#8f5cf6;
+--common:#6b7280;--uncommon:#16803c;--rare:#0a6fc2;--epic:#7c3aed;--legendary:#f2b300;--mythic:#c8102e;--divine:#db2777;
+--common-bg:var(--common);--uncommon-bg:var(--uncommon);--rare-bg:var(--rare);--epic-bg:var(--epic);--legendary-bg:var(--legendary);--mythic-bg:var(--mythic);
+--divine-bg:linear-gradient(115deg,#f7c948,#ff6fae 35%,#a78bfa 65%,#38bdf8);
+--common-ink:#fff;--uncommon-ink:#fff;--rare-ink:#fff;--epic-ink:#fff;--legendary-ink:#2b1d00;--mythic-ink:#fff;--divine-ink:#1b1530;
 --top:env(safe-area-inset-top,0px);--bot:env(safe-area-inset-bottom,0px)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
@@ -143,8 +146,8 @@ dl.spec dt{color:var(--mute)}dl.spec dd{margin:0;font-weight:600}
 .loctog input:focus-visible+i{outline:3px solid var(--acctxt);outline-offset:2px}
 #map{height:calc(100dvh - 200px - var(--top) - var(--bot));min-height:320px;border-radius:18px;overflow:hidden;border:1px solid var(--line);background:var(--panel);z-index:0}
 .pin{position:relative;width:46px;height:56px;filter:drop-shadow(0 3px 4px #0005)}
-.pin::after{content:"";position:absolute;left:50%;bottom:2px;width:14px;height:14px;background:var(--rc);transform:translateX(-50%) rotate(45deg);border-radius:0 0 3px 0}
-.pin-in{position:absolute;left:0;top:0;width:46px;height:46px;border-radius:50%;background:var(--rc);padding:3px;z-index:1}
+.pin::after{content:"";position:absolute;left:50%;bottom:2px;width:14px;height:14px;background:var(--rb,var(--rc));transform:translateX(-50%) rotate(45deg);border-radius:0 0 3px 0}
+.pin-in{position:absolute;left:0;top:0;width:46px;height:46px;border-radius:50%;background:var(--rb,var(--rc));padding:3px;z-index:1}
 .pin-in div{width:100%;height:100%;border-radius:50%;overflow:hidden;background:#fff;display:grid;place-items:center}
 .pin-in img{width:100%;height:100%;object-fit:cover}.pin-in svg{width:120%;height:auto;margin-top:6px}
 .clu{width:48px;height:48px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:850;font-size:15px;border:3px solid #fff;box-shadow:0 3px 8px #0004}
@@ -539,7 +542,7 @@ function openSheet(c,mode){
   :cover(c,true).replace('class="cv"','class="cv" id="hHero"');
  if(shot)$('hHero').onclick=()=>{$('vImg').src=c.photo;$('vCap').textContent=nameOf(c)+(when?' · caught '+when:'')+(c.loc?' · pinned on your map':'');$('viewer').showModal()};
  $('hName').textContent=nameOf(c);$('hYear').textContent=[c.year,c.trim].filter(Boolean).join(' · ');
- const r=rarOf(c);$('hTier').textContent=tierNote(r);$('hRare').textContent=r;$('hRare').style.background=r==='divine'?'linear-gradient(100deg,#f7c948,#ff6fae 45%,#7c6cff 75%,#33c3ff)':`var(--${r})`;
+ const r=rarOf(c);$('hTier').textContent=tierNote(r);$('hRare').textContent=r;$('hRare').style.background=`var(--${r}-bg)`;$('hRare').style.color=`var(--${r}-ink)`;
  $('hVal').textContent=money(c.value);$('hMsrp').textContent=money(c.msrpNew);$('hSpec').innerHTML=specRows(c);
  $('hFact').textContent=c.fact||'';$('hFact').classList.toggle('hide',!c.fact);
  const mine=false;$('hMine').classList.toggle('hide',true);
@@ -569,7 +572,7 @@ $('fix').addEventListener('submit',e=>{e.preventDefault();const h=$('fixIn').val
 const SORTS={new:(a,b)=>(b.ts||0)-(a.ts||0),value:(a,b)=>(b.value||0)-(a.value||0),rarity:(a,b)=>RANK[rarOf(b)]-RANK[rarOf(a)]||(b.value||0)-(a.value||0),
  year:(a,b)=>(parseInt(b.year)||0)-(parseInt(a.year)||0),name:(a,b)=>nameOf(a).localeCompare(nameOf(b))};
 function card(c,i,selMode){const r=rarOf(c);return`<button class="card${selMode&&sel.has(c.id)?' on':''}" data-i="${i}">${selMode?'<span class="tick">✓</span>':''}${cover(c)}
- <div class="bd"><h4>${esc(nameOf(c))}</h4><div class="mt"><span><i class="dot" style="background:var(--${r})"></i>${esc(c.year)}</span><b>${esc(short(c.value))}</b></div></div></button>`}
+ <div class="bd"><h4>${esc(nameOf(c))}</h4><div class="mt"><span><i class="dot" style="background:var(--${r}-bg)"></i>${esc(c.year)}</span><b>${esc(short(c.value))}</b></div></div></button>`}
 let view=[];
 function renderCol(){
  if(typeof drawPins==='function'&&tab==='map')drawPins();
@@ -684,7 +687,7 @@ function drawPins(){
  const css=getComputedStyle(document.documentElement);
  pinned.forEach(c=>{const r=rarOf(c),col=css.getPropertyValue('--'+r).trim()||'#8a8f98';
   const face=okImg(c.img)?`<img src="${esc(c.img)}" alt="">`:art(c);
-  const icon=L.divIcon({className:'',html:`<div class="pin" style="--rc:${esc(col)}"><div class="pin-in"><div>${face}</div></div></div>`,iconSize:[46,56],iconAnchor:[23,54],popupAnchor:[0,-50]});
+  const icon=L.divIcon({className:'',html:`<div class="pin" style="--rc:${esc(col)};--rb:var(--${r}-bg)"><div class="pin-in"><div>${face}</div></div></div>`,iconSize:[46,56],iconAnchor:[23,54],popupAnchor:[0,-50]});
   const box=document.createElement('div');box.className='pop-car';box.innerHTML=cover(c);
   const b=document.createElement('b');b.textContent=nameOf(c);const y=document.createElement('span');y.textContent=[c.year,r[0].toUpperCase()+r.slice(1),short(c.value)].filter(Boolean).join(' · ');
   const btn=document.createElement('button');btn.className='pop-btn';btn.textContent='View car';btn.onclick=()=>{map.closePopup();openSheet(c,'col')};box.append(b,y,btn);
