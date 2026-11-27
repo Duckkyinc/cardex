@@ -244,7 +244,7 @@ async function askWorkersAI(env, prompt, image, isSearch) {
     try { return aiText(await run(VISION_MODEL, input)); }
     catch (e) {
       // Meta's model needs its licence accepted once per account.
-      if (/agree/i.test(String(e && e.message))) { await env.AI.run(VISION_MODEL, { prompt: 'agree' }); return aiText(await run(VISION_MODEL, input)); }
+      if (/agree/i.test(String(e && e.message))) { try { await env.AI.run(VISION_MODEL, { prompt: 'agree' }); } catch {} return aiText(await run(VISION_MODEL, input)); }
       throw e;
     }
   }
