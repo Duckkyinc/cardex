@@ -15,6 +15,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://en.wikipedia.org" crossorigin>
 <link rel="preconnect" href="https://upload.wikimedia.org">
+<link rel="preconnect" href="https://thumb.wikimedia.org">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&display=swap" rel="stylesheet">
 <script src="config.js"></script>
@@ -347,7 +348,7 @@ const rar=r=>RANK[String(r).toLowerCase()]!=null?String(r).toLowerCase():'common
 const TIERS=[[1e7,'divine'],[5e6,'mythic'],[1e6,'legendary'],[150000,'epic'],[50000,'rare'],[20000,'uncommon'],[0,'common']];
 const tierOf=v=>{v=Number(v)||0;return TIERS.find(t=>v>=t[0])[1]};
 const rarOf=c=>c&&c.value?tierOf(c.value):rar(c&&c.rarity);
-const okImg=u=>typeof u==='string'&&/^https:\/\/upload\.wikimedia\.org\//.test(u);
+const okImg=u=>typeof u==='string'&&/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(u);
 const okData=u=>typeof u==='string'&&u.startsWith('data:image/');
 const str=(v,m=80)=>v==null?'':String(v).slice(0,m);
 const num=v=>{const n=Number(v);return isFinite(n)&&n>0?n:null};
@@ -573,7 +574,7 @@ async function scan(hint){
   const r=await ask('scan',{blob:lastBlob,hint});
   if(!r||typeof r!=='object')throw{code:'invalid_json'};
   if(r.is_car===false){if($('sheet').open)$('sheet').close();clearShot();
-   const T={toy:'That looks like a toy',screen:'That’s a photo of a screen',print:'That’s a printed picture',render:'That’s not a real photo',none:'No car spotted'};
+   const T={toy:'That looks like a toy',screen:'That’s a photo of a screen',print:'That’s a printed picture',render:'That’s not a real photo',illustration:'That’s a drawing, not a real car',drawing:'That’s a drawing, not a real car',none:'No car spotted'};
    showMsg(T[r.kind]||'No car spotted',str(r.reason,160)||'Point at a real, full-size car.');return}
   pending=norm(r);await photos([pending]);openSheet(pending,'scan');
  }catch(e){clearShot();showMsg('Scan failed',errCopy(e&&e.code))}

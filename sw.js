@@ -1,6 +1,6 @@
 // Cardex service worker: opens instantly and offline, and keeps car photos,
 // map tiles and libraries on the phone so they load immediately the next time.
-const VERSION = 'v17';
+const VERSION = 'v18';
 const SHELL = 'cardex-shell-' + VERSION;
 const IMAGES = 'cardex-img';      // Wikipedia car photos
 const TILES = 'cardex-tiles';     // map tiles
@@ -51,7 +51,7 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
   const h = url.hostname;
   if (url.origin === location.origin) return e.respondWith(networkFirst(req));
-  if (h === 'upload.wikimedia.org') return e.respondWith(cacheFirst(req, IMAGES));
+  if (h === 'upload.wikimedia.org' || h === 'thumb.wikimedia.org') return e.respondWith(cacheFirst(req, IMAGES));
   if (h === 'tile.openstreetmap.org') return e.respondWith(cacheFirst(req, TILES));
   if (h === 'fonts.gstatic.com' || h === 'unpkg.com' || h === 'cdn.jsdelivr.net' ||
       h === 'storage.googleapis.com' || h === 'tfhub.dev' || h === 'www.kaggle.com')
