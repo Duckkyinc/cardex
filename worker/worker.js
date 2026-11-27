@@ -501,7 +501,7 @@ const httpErr = async (name, res) => Object.assign(new Error(name + ' ' + res.st
 
 // Google Gemini (free tier from aistudio.google.com). Uses Google's "latest Flash" names so it keeps working as models change.
 async function askGemini(env, prompt, image, long) {
-  const models = [env.GEMINI_MODEL, 'gemini-flash-latest', 'gemini-flash-lite-latest'].filter(Boolean);
+  const models = [env.GEMINI_MODEL, 'gemini-flash-latest', 'gemini-flash-lite-latest', 'gemma-4-27b-it'].filter(Boolean);
   const parts = [{ text: prompt }];
   if (image) parts.push({ inline_data: { mime_type: 'image/jpeg', data: image } });
   let last;
@@ -512,7 +512,7 @@ async function askGemini(env, prompt, image, long) {
       body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { temperature: 0.2, maxOutputTokens: long ? 4000 : 900, responseMimeType: 'application/json' } }),
     });
     if (res.status === 404 || res.status === 400) { last = await httpErr('gemini', res); continue; }   // model name not available: try the next one
-    if (res.status === 429) throw Object.assign(new Error('gemini quota'), { status: 429 });
+    if (res.status === 429) { last = Object.assign(new Error('gemini quota'), { status: 429 }); continue; } // each model has its own free limit: try the next
     if (!res.ok) throw await httpErr('gemini', res);
     const data = await res.json();
     const text = (data.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
@@ -524,17 +524,26 @@ async function askGemini(env, prompt, image, long) {
 
 // Groq (free tier from console.groq.com). OpenAI-style API.
 async function askGroq(env, prompt, image, long) {
-  const model = image ? (env.GROQ_VISION_MODEL || 'qwen/qwen3.6-27b') : (env.GROQ_TEXT_MODEL || 'openai/gpt-oss-120b');
-  const content = image ? [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + image } }] : prompt;
-  const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: 'Bearer ' + env.GROQ_API_KEY },
-    body: JSON.stringify({ model, messages: [{ role: 'user', content }], temperature: 0.2, max_tokens: long ? 4000 : 900 }),
-  });
-  if (res.status === 429) throw Object.assign(new Error('groq quota'), { status: 429 });
-  if (!res.ok) throw await httpErr('groq', res);
-  const data = await res.json();
-  return data.choices?.[0]?.message?.content || '';
+  // Each Groq model has its own free daily limit, so try a second one when the first is used up.
+  const models = image
+    ? [env.GROQ_VISION_MODEL || 'qwen/qwen3.6-27b', 'meta-llama/llama-4-maverick-17b-128e-instruct']
+    : [env.GROQ_TEXT_MODEL || 'openai/gpt-oss-120b', 'llama-3.3-70b-versatile', 'openai/gpt-oss-20b'];
+  let last;
+  for (const model of models) {
+    const content = image ? [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + image } }] : prompt;
+    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: 'Bearer ' + env.GROQ_API_KEY },
+      body: JSON.stringify({ model, messages: [{ role: 'user', content }], temperature: 0.2, max_tokens: long ? 4000 : 900 }),
+    });
+    if (res.status === 429) { last = Object.assign(new Error('groq quota'), { status: 429 }); continue; }
+    if (res.status === 404 || res.status === 400) { last = await httpErr('groq', res); continue; }
+    if (!res.ok) throw await httpErr('groq', res);
+    const data = await res.json();
+    const t = data.choices?.[0]?.message?.content || '';
+    if (t) return t;
+  }
+  throw last || new Error('groq failed');
 }
 
 
