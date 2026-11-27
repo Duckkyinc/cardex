@@ -10,6 +10,8 @@
 //   MODEL              (text, optional)    defaults to claude-sonnet-5-5
 // Bindings: a KV namespace bound as CARDEX (stores accounts, sessions and collections).
 
+import { checkUsername, nameKey } from './names.js';
+
 const FIELDS = `{"make":"Toyota","model":"Supra","year":"1998","trim":"Turbo","body":"coupe","paint":"#c8102e","color":"Red","engine":"3.0L twin-turbo I6","hp":320,"drivetrain":"RWD","topSpeed":155,"zeroTo60":4.6,"origin":"Japan","msrpNew":40000,"value":95000,"fact":"One short fun fact.","wiki":"Toyota Supra"}`;
 const RULES = `Field rules: body is one of sedan, coupe, hatchback, suv, truck, van, convertible, supercar, wagon. paint is a hex colour. msrpNew = original US base price in USD (number). value = typical current US market value in USD in average condition (number). hp, topSpeed (mph), zeroTo60 (seconds) are numbers or null. wiki = the exact title of the English Wikipedia article for this model or generation.`;
 const SCAN = h => `You are the recognition engine of Cardex, a game where people collect cars by photographing real ones in person.
@@ -85,9 +87,13 @@ export default {
       if (password.length < 6 || password.length > 200) return reply({ error: 'Passwords need at least 6 characters' }, 400);
 
       if (path === '/signup') {
-        if (await KV.get('u:' + username)) return reply({ error: 'That username is taken' }, 409);
+        const bad = checkUsername(username);
+        if (bad) return reply({ error: bad }, 400);
+        // No duplicates, including look-alikes that only differ by underscores.
+        if (await KV.get('u:' + username) || await KV.get('n:' + nameKey(username))) return reply({ error: 'That username is taken' }, 409);
         const salt = randHex(16);
         await KV.put('u:' + username, JSON.stringify({ salt, hash: await hashPassword(password, salt), created: Date.now() }));
+        await KV.put('n:' + nameKey(username), username);
         return startSession(username);
       }
 

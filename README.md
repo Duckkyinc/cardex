@@ -5,7 +5,8 @@ Photograph real cars and collect them. Cardex identifies the make, model and yea
 - **Camera:** live viewfinder; toys, die-cast models and photos of screens are rejected.
 - **Collection:** paged grid with real car photos (from Wikipedia), filter, sort and multi-select delete.
 - **Search:** look up any car, even a vague description, and tap a result for specs and price.
-- **Accounts:** username and password only (no email). Your collection syncs to any phone, and other players can look up your profile. Personal photos stay private.
+- **Accounts:** username and password only (no email). Usernames are letters, numbers and _ only, with no swears, slurs or look-alike duplicates (`worker/names.js`). Your collection syncs to any phone, and other players can look up your profile. Personal photos stay private.
+- **Install as an app:** works on iPhone (Safari → Share → Add to Home Screen, with in-app instructions) and Android (one-tap Install).
 - **Catch map:** optional (off by default). Turn on “Save catch location” in the Camera tab to pin catches on a private map in the Map tab. Locations never appear on public profiles.
 - **Free car check:** a TensorFlow.js model on the phone rejects shots with no car before anything is sent to the AI.
 
@@ -23,7 +24,7 @@ Sign in at [console.anthropic.com](https://console.anthropic.com), add credit, a
 ### 3. Deploy the Worker
 Use the Cloudflare dashboard (free account):
 1. Go to **Workers & Pages → Create → Create Worker**, name it `cardex-scan`, and deploy.
-2. Click **Edit code**, replace everything with the contents of `worker/worker.js`, and deploy.
+2. Click **Edit code**, replace everything with the contents of `worker/worker.js`, add a second file named `names.js` with the contents of `worker/names.js` (the username rules), and deploy.
 3. Under **Settings → Variables and Secrets**, add:
    - `ANTHROPIC_API_KEY` as a **Secret** with your key
    - `ALLOWED_ORIGIN` as **Text**: `https://duckkyinc.github.io`

@@ -9,6 +9,8 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cardex">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://en.wikipedia.org" crossorigin>
 <link rel="preconnect" href="https://upload.wikimedia.org">
@@ -187,6 +189,14 @@ dialog.viewer::backdrop{background:#000}
 @keyframes holob{from{background-position:0 0,0% 0}to{background-position:0 0,100% 0}}
 @keyframes holof{from{background-position:0% 0}to{background-position:100% 0}}
 @media(prefers-reduced-motion:reduce){.holo-b,.holo-f,.pin.holo .pin-in,.pin.holo::after{animation:none}}
+.inst{display:flex;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:10px 10px 10px 12px;margin:0 auto 14px;max-width:520px}
+.inst img{border-radius:11px;flex:none}
+.inst:not(.hide)+.vf{max-height:calc(100dvh - 330px - var(--top) - var(--bot))}.inst span{flex:1;display:grid}.inst b{font-size:15px}.inst small{font-size:13px;color:var(--mute);line-height:1.35}
+.inst .btn{min-height:40px;padding:0 14px}.inst .x{width:36px;height:36px;flex:none;color:var(--mute);font-size:15px}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.steps li{display:flex;gap:12px;align-items:flex-start;font-size:15px}
+.steps .n{flex:none;width:28px;height:28px;border-radius:50%;background:var(--acc);color:var(--accink);display:grid;place-items:center;font-weight:800;font-size:14px}
+.steps svg{width:18px;height:18px;vertical-align:-3px;color:var(--acctxt)}
 .toast{position:fixed;left:50%;top:calc(12px + var(--top));transform:translateX(-50%);z-index:50;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:14px;font-weight:650;max-width:calc(100% - 32px);box-shadow:0 8px 30px #0004}
 </style>
 </head>
@@ -195,6 +205,7 @@ dialog.viewer::backdrop{background:#000}
 <!-- CAMERA -->
 <section class="view" id="v-cam">
   <div class="vh"><h1>Cardex</h1><span class="note" id="camCount"></span></div>
+  <div class="inst hide" id="inst"><img src="icons/icon-192.png" alt="" width="44" height="44"><span><b>Get the Cardex app</b><small>Add it to your home screen</small></span><button class="btn y" id="instGo">Install</button><button class="x" id="instX" aria-label="Not now">✕</button></div>
   <div class="vf" id="vf">
     <i class="br a"></i><i class="br b"></i><i class="br c"></i><i class="br d"></i>
     <video id="video" playsinline muted class="hide"></video>
@@ -292,7 +303,7 @@ dialog.viewer::backdrop{background:#000}
     <p class="note" style="margin:6px 0 14px">Just a username and password. Your collection follows you to any phone, and other players can look it up.</p>
     <div class="seg" role="tablist"><button type="button" id="segUp" aria-selected="true">Create account</button><button type="button" id="segIn" aria-selected="false">Log in</button></div>
     <form id="acctForm" style="display:grid;gap:10px;margin-top:14px">
-      <input class="field" id="aUser" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Username" aria-label="Username" maxlength="20">
+      <input class="field" id="aUser" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Username (letters, numbers, _)" aria-label="Username" maxlength="20" pattern="[a-z0-9_]{3,20}">
       <input class="field" id="aPass" type="password" autocomplete="new-password" placeholder="Password (6+ characters)" aria-label="Password" maxlength="200">
       <p class="err hide" id="aErr" style="margin:0"></p>
       <button class="btn y" type="submit" id="aGo">Create account</button>
@@ -307,6 +318,16 @@ dialog.viewer::backdrop{background:#000}
   </div>
 </div></dialog>
 <dialog class="viewer" id="viewer" aria-label="Your photo"><img id="vImg" alt="Your photo"><button class="vclose" id="vClose" aria-label="Close">✕</button><div class="vcap" id="vCap"></div></dialog>
+<dialog id="iosDlg"><div class="sh">
+  <h3 style="font-size:24px">Install Cardex</h3>
+  <ol class="steps">
+    <li><span class="n">1</span><span>Tap the <b>Share</b> button <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="Share icon"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg> at the bottom of Safari (top on iPad).</span></li>
+    <li><span class="n">2</span><span>Scroll down and tap <b>Add to Home Screen</b>. You may need to tap <b>More</b> first.</span></li>
+    <li><span class="n">3</span><span>Tap <b>Add</b>. Cardex appears on your home screen.</span></li>
+  </ol>
+  <p class="note" id="iosNote" style="margin:0">This only works in Safari. If you opened Cardex in another app, open it in Safari first.</p>
+  <button class="btn y" id="iosOk">Got it</button>
+</div></dialog>
 <div class="toast hide" id="toast"></div>
 
 <script>
@@ -450,7 +471,11 @@ async function initStore(){try{idb=await openIdb();cars=(await tx('readonly',s=>
  addEventListener('online',sync);document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})}
 
 /* ---------- account (username + password, no email) ---------- */
-let signup=true;
+let signup=true,nameCheck=null;
+// Same username rules as the server, for instant feedback while typing.
+if(!IN_CLAUDE)import('./worker/names.js').then(m=>nameCheck=m.checkUsername).catch(()=>{});
+$('aUser').addEventListener('input',()=>{const v=$('aUser').value;const low=v.toLowerCase().replace(/[^a-z0-9_]/g,'');if(low!==v)$('aUser').value=low;
+ if(!signup||!nameCheck||low.length<3){$('aErr').classList.add('hide');return}const bad=nameCheck(low);bad?aErr(bad):$('aErr').classList.add('hide')});
 function seg(up){signup=up;$('segUp').setAttribute('aria-selected',up);$('segIn').setAttribute('aria-selected',!up);$('aGo').textContent=up?'Create account':'Log in';
  $('aPass').autocomplete=up?'new-password':'current-password';$('aWarn').classList.toggle('hide',!up);$('aErr').classList.add('hide')}
 $('segUp').onclick=()=>seg(true);$('segIn').onclick=()=>seg(false);
@@ -458,7 +483,8 @@ $('acctBtn').onclick=()=>{$('acctOut').classList.toggle('hide',!!tok);$('acctIn'
 $('aClose').onclick=()=>$('acctDlg').close();
 $('acctDlg').addEventListener('click',e=>{if(e.target===$('acctDlg'))$('acctDlg').close()});
 $('acctForm').addEventListener('submit',async e=>{e.preventDefault();const b=$('aGo'),u=$('aUser').value.trim().toLowerCase(),pw=$('aPass').value;
- if(!/^[a-z0-9_]{3,20}$/.test(u))return aErr('Usernames are 3–20 letters, numbers or _');if(pw.length<6)return aErr('Passwords need at least 6 characters');
+ if(!/^[a-z0-9_]{3,20}$/.test(u))return aErr('Use 3–20 lowercase letters, numbers or _');
+ if(signup&&nameCheck){const bad=nameCheck(u);if(bad)return aErr(bad)}if(pw.length<6)return aErr('Passwords need at least 6 characters');
  b.disabled=true;try{const r=await api(signup?'/signup':'/login',{method:'POST',body:JSON.stringify({username:u,password:pw})});
   tok=r.token;uname=r.username;ls.set('cardex_token',tok);ls.set('cardex_user',uname);syncErr='';
   const local=cars.length;for(const c of cars){c._dirty=1;if(idb)await tx('readwrite',s=>s.put(c))}
@@ -713,6 +739,25 @@ function drawPins(){
  $('mapCount').textContent=pinned.length?pinned.length+' pinned':'';
  $('mapNote').textContent=pinned.length?`${pinned.length} of ${cars.length} catches have a location. Only you can see this map.`:
   'No pinned catches yet. Turn on “Save catch location” in the Camera tab, then go catch some cars.'}
+
+/* ---------- install as an app (Android prompt, iPhone instructions) ---------- */
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const ua=navigator.userAgent,isIOS=/iPad|iPhone|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const isIOSSafari=isIOS&&/Safari/.test(ua)&&!/CriOS|FxiOS|EdgiOS|GSA|Instagram|FBAN|FBAV|Snapchat/.test(ua);
+let deferredInstall=null;
+const instSnoozed=()=>{const t=+ls.get('cardex_inst_x')||0;return Date.now()-t<7*864e5};
+function showInst(){if(IN_CLAUDE||standalone||instSnoozed())return;$('inst').classList.remove('hide')}
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;showInst()});
+addEventListener('appinstalled',()=>{$('inst').classList.add('hide');deferredInstall=null;toast('Cardex is on your home screen')});
+if(isIOS&&!standalone)showInst();
+$('instGo').onclick=async()=>{
+ if(deferredInstall){deferredInstall.prompt();const r=await deferredInstall.userChoice.catch(()=>null);deferredInstall=null;if(r&&r.outcome==='accepted')$('inst').classList.add('hide');return}
+ $('iosNote').classList.toggle('hide',isIOSSafari);$('iosDlg').showModal()};
+$('instX').onclick=()=>{$('inst').classList.add('hide');ls.set('cardex_inst_x',String(Date.now()))};
+$('iosOk').onclick=()=>$('iosDlg').close();
+$('iosDlg').addEventListener('click',e=>{if(e.target===$('iosDlg'))$('iosDlg').close()});
+// Home-screen shortcuts open a tab directly (#col, #map, #search)
+{const fromHash=()=>{const h=location.hash.slice(1);if(['cam','col','map','search'].includes(h)&&h!==tab)go(h)};setTimeout(fromHash,0);addEventListener('hashchange',fromHash)}
 
 /* ---------- boot ---------- */
 {const c=SH.sedan;$('idleCar').innerHTML=`<path d="${c.b}" stroke="#ffffffb3" stroke-width="2.5" stroke-linejoin="round"/><path d="${c.w}" fill="#ffffff1f" stroke="#ffffff66" stroke-width="1.5" stroke-linejoin="round"/>`+
