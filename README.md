@@ -10,7 +10,8 @@ Photograph real cars and collect them. Cardex identifies the make, model and yea
 - **Catch map:** optional (off by default). Turn on “Save catch location” in the Camera tab to pin catches on a private map in the Map tab. Locations never appear on public profiles.
 - **Free car check:** a TensorFlow.js model on the phone rejects shots with no car before anything is sent to the AI.
 
-- **App:** a static web app (`index.html`) hosted on GitHub Pages. It installs to your home screen and your collection is saved on your phone.
+- **Website:** `index.html` is the download page (features, rarity tiers, install steps, QR code for computers).
+- **App:** the web app itself lives in `app/` and is hosted on GitHub Pages. It installs to your home screen and your collection is saved on your phone.
 - **Free AI stack:** scans use the best free AI that has uses left, in this order: Gemini → Mistral → Groq → Cloudflare Workers AI (always on) → OpenRouter. Add any of their free keys as Cloudflare secrets (`GEMINI_API_KEY`, `MISTRAL_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`) and they join automatically.
 - **Search:** brands and models come from the free NHTSA government database; descriptions use the AI stack.
 - **Scanning and search:** a small Cloudflare Worker (`worker/worker.js`) sends the photo to Claude. Your Anthropic API key stays in the Worker and never appears in the app.
@@ -36,7 +37,7 @@ Use the Cloudflare dashboard (free account):
 Or with the command line: `cd worker && npx wrangler kv namespace create CARDEX` (paste the id into `wrangler.toml`), then `npx wrangler deploy && npx wrangler secret put ANTHROPIC_API_KEY`.
 
 ### 4. Connect the app
-Edit `config.js` and paste the Worker URL into `workerUrl`. Commit, and Pages will redeploy within a minute.
+Edit `app/config.js` and paste the Worker URL into `workerUrl`. Commit, and Pages will redeploy within a minute.
 
 ### 5. Install on your phone
 Open the site on your phone. On iPhone, use Safari: **Share → Add to Home Screen**. On Android, use Chrome: **⋮ → Add to Home screen**.
@@ -44,8 +45,9 @@ Open the site on your phone. On iPhone, use Safari: **Share → Add to Home Scre
 ## Files
 | File | What it is |
 | --- | --- |
-| `index.html` | The whole app: scanner, results, collection |
-| `config.js` | Your Worker URL |
+| `index.html` | Download / install page |
+| `app/index.html` | The whole app: camera, collection, map, search, profiles |
+| `app/config.js` | Your Worker URL |
 | `manifest.webmanifest`, `icons/` | Home-screen icon and name |
 | `sw.js` | Lets the app open offline |
 | `worker/` | The Cloudflare server: AI scans and search, accounts, collections, profiles |

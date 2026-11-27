@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Cardex</title>
+<title>Cardex – Catch real cars</title>
+<meta name="description" content="Cardex turns real cars into a collection. Snap a photo, find out exactly what it is and what it's worth, and build your garage.">
 <meta name="theme-color" content="#0f1114">
 <meta name="color-scheme" content="dark">
 <link rel="manifest" href="manifest.webmanifest">
@@ -12,945 +13,235 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Cardex">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="preconnect" href="https://en.wikipedia.org" crossorigin>
-<link rel="preconnect" href="https://upload.wikimedia.org">
-<link rel="preconnect" href="https://thumb.wikimedia.org">
+<meta property="og:title" content="Cardex – Catch real cars">
+<meta property="og:description" content="Snap a car, see what it is and what it's worth, and add it to your collection.">
+<meta property="og:image" content="screenshots/collection.jpg">
+<script>
+// Opened from the home-screen icon: go straight into the app.
+if (matchMedia('(display-mode: standalone)').matches || navigator.standalone === true) location.replace('app/' + location.hash);
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&display=swap" rel="stylesheet">
-<script src="config.js"></script>
 <style>
-/* VOICE: clean, simple, quick; a collector's app with one thrill (the rarity colour).
-   IDEA: a phone camera app whose catches become cards in a binder.
-   PICTURE: the live viewfinder with soft white corner brackets and a big shutter.
-   COLOUR and TYPE: asphalt and white, a calm racing blue for action, rarity colours on cards; Archivo, expanded for titles.
-   LAYOUT: one view at a time over a fixed bottom tab bar: Camera, Collection, Search. */
-:root{color-scheme:dark;
---bg:light-dark(#f3f4f6,#0f1114);--panel:light-dark(#ffffff,#1a1d22);--ink:light-dark(#111317,#f2f3f5);
---mute:light-dark(#6a707a,#959ca6);--line:light-dark(#e3e5e9,#2a2e35);--acc:#1f3fae;--acctxt:light-dark(#1f3fae,#8aa2ec);--accink:#ffffff;--accsoft:light-dark(#eaeef9,#1a2036);--vf:#111317;
---common:#6b7280;--uncommon:#22c55e;--rare:#2f9bff;--epic:#ff2e93;--legendary:#f2b300;--mythic:#c8102e;--divine:#a78bfa;
---common-bg:var(--common);--uncommon-bg:var(--uncommon);--rare-bg:var(--rare);--epic-bg:var(--epic);--legendary-bg:var(--legendary);--mythic-bg:var(--mythic);
---divine-bg:linear-gradient(115deg,#f7c948,#ff6fae 35%,#a78bfa 65%,#38bdf8);
---holo:linear-gradient(60deg,#f7c948,#ff6fae,#a78bfa,#38bdf8,#f7c948,#ff6fae,#a78bfa,#38bdf8,#f7c948);
---common-ink:#fff;--uncommon-ink:#052e16;--rare-ink:#021b33;--epic-ink:#3a0020;--legendary-ink:#2b1d00;--mythic-ink:#fff;--divine-ink:#1b1530;
+/* VOICE: confident, quick, a little thrilling; a game launch page, not a brochure.
+   IDEA: the app's own phone screen held up like a trophy card, with the rarity ladder as the poster's spine.
+   PICTURE: a real phone frame cycling through the app's screens.
+   COLOUR and TYPE: asphalt night, royal-blue action, rarity colours as accents; Archivo expanded for titles.
+   LAYOUT: hero with install front and centre, then features, the rarity ladder, and install steps. */
+:root{color-scheme:dark;--bg:#0f1114;--panel:#1a1d22;--ink:#f2f3f5;--mute:#959ca6;--line:#2a2e35;--acc:#1f3fae;--acctxt:#8aa2ec;
+--common:#6b7280;--uncommon:#22c55e;--rare:#2f9bff;--epic:#ff2e93;--legendary:#f2b300;--mythic:#c8102e;
+--holo:linear-gradient(90deg,#f7c948,#ff6fae,#a78bfa,#38bdf8,#f7c948,#ff6fae,#a78bfa,#38bdf8,#f7c948);
 --top:env(safe-area-inset-top,0px);--bot:env(safe-area-inset-bottom,0px)}
-:root,:root[data-theme]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-stretch:125%;font-weight:850;line-height:1.05;margin:0;text-wrap:balance}
-button,input,select{font:inherit;font-size:16px;color:inherit}
-button{cursor:pointer;background:none;border:0;padding:0;touch-action:manipulation}
-:focus-visible{outline:3px solid var(--acctxt);outline-offset:2px}
+a{color:inherit}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid var(--acctxt);outline-offset:3px}
 .hide{display:none!important}
-.view{max-width:900px;margin:0 auto;padding:calc(14px + var(--top)) 16px calc(96px + var(--bot))}
-.vh{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;min-height:44px}
-.vh h1{font-size:28px}
-/* camera */
-.vf{position:relative;width:100%;max-width:520px;margin:0 auto;aspect-ratio:3/4;max-height:calc(100dvh - 250px - var(--top) - var(--bot));min-height:300px;background:var(--vf);border-radius:22px;overflow:hidden;color:#fff;border:1px solid light-dark(transparent,#2a2e35)}
-.vf video,.vf .shot{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.br{position:absolute;width:30px;height:30px;border:3px solid #ffffffd9;z-index:2;pointer-events:none}
-.br.a{top:16px;left:16px;border-right:0;border-bottom:0;border-radius:8px 0 0 0}.br.b{top:16px;right:16px;border-left:0;border-bottom:0;border-radius:0 8px 0 0}
-.br.c{bottom:16px;left:16px;border-right:0;border-top:0;border-radius:0 0 0 8px}.br.d{bottom:16px;right:16px;border-left:0;border-top:0;border-radius:0 0 8px 0}
-.idle{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:14px;padding:28px;text-align:center}
-.idle svg{width:62%;max-width:260px}
-.idle p{margin:0;color:#c3c8d0;font-size:15px}
-.pill{background:#ffffff1f;color:#fff;border-radius:999px;padding:10px 18px;font-weight:700;min-height:44px}
-.sweep{position:absolute;left:0;right:0;top:0;height:3px;background:var(--acc);box-shadow:0 0 14px 4px #1f3fae80;z-index:3;display:none}
-.vf.busy .sweep{display:block;animation:sw 1.5s ease-in-out infinite alternate}
-@keyframes sw{to{top:calc(100% - 3px)}}
-@media(prefers-reduced-motion:reduce){.vf.busy .sweep{animation:none;top:50%}}
-.live{position:absolute;top:18px;left:50%;transform:translateX(-50%);z-index:4;background:#000b;color:#fff;border-radius:999px;padding:6px 14px;font-size:13px;font-weight:700;white-space:nowrap}
-.live.ok{background:var(--acc);color:var(--accink)}
-.msg{position:absolute;left:12px;right:12px;bottom:12px;z-index:4;background:#000d;color:#fff;border-radius:14px;padding:12px 14px;font-size:15px}
-.msg b{display:block}
-.shutter-row{display:flex;justify-content:center;align-items:center;gap:28px;margin-top:18px}
-.shutter{width:76px;height:76px;border-radius:50%;border:5px solid var(--acc);display:grid;place-items:center}
-.shutter i{width:58px;height:58px;border-radius:50%;background:var(--ink);transition:transform .12s}
-.shutter:active i{transform:scale(.9)}.shutter[disabled]{opacity:.45}
-.hint{text-align:center;color:var(--mute);font-size:13px;margin:12px 0 0}
-/* shared */
-.chip{flex:none;display:inline-block;padding:3px 10px;border-radius:999px;color:#fff;font-size:13px;font-weight:700;white-space:nowrap;text-transform:capitalize}
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:0 18px;border-radius:14px;font-weight:750;white-space:nowrap}
-.btn.y{background:var(--acc);color:var(--accink)}.btn.g{border:1.5px solid var(--line)}.btn.r{color:light-dark(#b42318,#ff8a7a);border:1.5px solid var(--line)}
-.btn[disabled]{opacity:.5}
-.field{min-height:48px;padding:0 14px;border-radius:14px;border:1.5px solid var(--line);background:var(--panel);width:100%}
-.cv{position:relative;aspect-ratio:4/3;overflow:hidden;background:light-dark(#eef0f3,#22262c)}
-.cv img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .25s}.cv img.ld{opacity:1}
-.cv img.bg{object-fit:cover;filter:blur(14px) brightness(.55) saturate(1.2);transform:scale(1.15)}.cv img.bg.ld{opacity:1}
-.cv svg{position:absolute;inset:8% 4% 6%;width:92%;height:86%}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:12px}
-.card{content-visibility:auto;contain-intrinsic-size:auto 230px;touch-action:manipulation;position:relative;border:3px solid var(--rbc,var(--line));background:var(--panel);border-radius:16px;overflow:hidden;text-align:left;display:flex;flex-direction:column;-webkit-appearance:none;appearance:none}
-.card .bd{padding:9px 11px 11px;display:grid;gap:2px}
-.card h4{margin:0;font-size:15px;font-weight:750;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.card .mt{display:flex;justify-content:space-between;gap:6px;font-size:13px;color:var(--mute)}
-.card .mt b{color:var(--ink);white-space:nowrap}
-.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:1px}
-.tick{position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:50%;border:2px solid #fff;background:#0006;z-index:2;display:grid;place-items:center;color:#111;font-weight:900;font-size:15px}
-.card.on{outline:3px solid var(--acc);outline-offset:-3px}.card.on .tick{background:var(--acc);border-color:var(--acc)}
-.empty{border:2px dashed var(--line);border-radius:16px;padding:36px 20px;text-align:center;color:var(--mute)}
-/* collection */
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:14px}
-.stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
-.stat b{display:block;font-size:19px;font-stretch:115%;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.stat span{font-size:12px;color:var(--mute)}
-.bar{display:flex;gap:8px;margin-bottom:14px}.bar .field{flex:1}.bar select{width:auto;flex:none}
-.link{color:var(--ink);font-weight:700;min-height:44px;padding:0 4px}
-.pager{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:16px}
-.pager button{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--line);font-size:20px}
-.pager button[disabled]{opacity:.35}
-.pager span{font-size:14px;color:var(--mute);min-width:96px;text-align:center}
-.selbar{position:fixed;left:0;right:0;bottom:calc(68px + var(--bot));z-index:20;display:flex;justify-content:center;padding:0 12px}
-.selbar div{display:flex;align-items:center;gap:10px;background:var(--ink);color:var(--bg);border-radius:16px;padding:8px 8px 8px 16px;width:100%;max-width:520px;box-shadow:0 8px 30px #0004}
-.selbar span{flex:1;font-weight:700}.selbar .btn{min-height:44px}.selbar .g{border-color:#fff3;color:inherit}
-/* search */
-.sform{display:flex;gap:8px;margin-bottom:12px}.sform .field{flex:1}
-.sugs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 16px;padding:0 16px}.sugs::-webkit-scrollbar{display:none}
-.sugs button{flex:none;white-space:nowrap;border:1.5px solid var(--line);border-radius:999px;padding:0 14px;min-height:40px;font-size:14px;background:var(--panel)}
-.sload{display:flex;align-items:center;gap:10px;margin:0 0 4px;color:var(--mute);font-size:14px}
-.sload i{width:16px;height:16px;border-radius:50%;border:2.5px solid var(--line);border-top-color:var(--acctxt);animation:spin .8s linear infinite;flex:none}
-@keyframes spin{to{transform:rotate(360deg)}}
-.sbar{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 10px;padding:0 16px}.sbar::-webkit-scrollbar{display:none}
-.sbar .field{flex:none;width:auto;min-height:42px;font-size:15px;padding:0 10px}
-.sbar .field.on{border-color:var(--acctxt);color:var(--acctxt)}
-.more{min-height:48px;width:100%;margin-top:4px}
-.sk{background:var(--panel);border:1px solid var(--line);border-radius:16px;aspect-ratio:4/4.3;animation:pl 1.2s ease-in-out infinite alternate}
-@keyframes pl{to{opacity:.45}}
-.note{font-size:13px;color:var(--mute)}
-.err{color:light-dark(#b42318,#ff8a7a);font-weight:600}
-/* tab bar */
-nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;background:color-mix(in srgb,var(--panel) 92%,transparent);backdrop-filter:blur(12px);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:var(--bot)}
-nav.tabs button{flex:1;max-width:180px;display:grid;justify-items:center;gap:2px;padding:9px 0 8px;color:var(--mute);font-size:12px;font-weight:700}
-nav.tabs svg{width:26px;height:26px}
-nav.tabs button[aria-current=page]{color:var(--ink)}
-nav.tabs button[aria-current=page] svg{color:var(--acctxt)}
-/* sheet */
-dialog{border:0;padding:0;background:var(--panel);color:var(--ink);width:100%;max-width:560px;max-height:92dvh;border-radius:22px 22px 0 0;margin:auto auto 0}
-@media(min-width:700px){dialog{border-radius:22px;margin:auto}}
-dialog::backdrop{background:#000a}
-.sh{padding:16px 18px calc(18px + var(--bot));display:grid;gap:14px}
-.sh .cv,.sh .myshot{border-radius:16px;border:3px solid var(--rbc,var(--line));background:light-dark(#eef0f3,#22262c);-webkit-appearance:none;appearance:none}
-.credit{position:absolute;right:8px;bottom:6px;font-size:11px;color:#fff;background:#0007;border-radius:6px;padding:1px 6px;z-index:2}
-.top{display:flex;justify-content:space-between;gap:10px;align-items:start}
-.top h3{font-size:24px}.yr{color:var(--mute);font-weight:600;margin-top:4px}
-.price{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.price div{background:var(--bg);border-radius:14px;padding:10px 12px}
-.price b{display:block;font-size:22px;font-stretch:115%;font-weight:850;white-space:nowrap}
-.price span{font-size:12px;color:var(--mute)}
-dl.spec{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 16px;margin:0;font-size:15px}
-dl.spec dt{color:var(--mute)}dl.spec dd{margin:0;font-weight:600}
-.fact{background:var(--accsoft);border-radius:12px;padding:12px 14px;font-size:15px}
-.mine{display:flex;gap:12px;align-items:center;font-size:14px;color:var(--mute)}
-.mine img{width:72px;height:54px;object-fit:cover;border-radius:10px}
-.acts{display:flex;gap:10px;flex-wrap:wrap}.acts .btn{flex:1 1 auto;padding:0 14px}
-.fix{display:flex;gap:8px}.fix .field{flex:1}
-.acct{display:inline-flex;align-items:center;gap:6px;min-height:44px;min-width:44px;justify-content:center;border-radius:999px;border:1.5px solid var(--line);padding:0 10px;font-weight:700;font-size:14px}
-.acct svg{width:20px;height:20px}.acct span:empty{display:none}
-.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--bg);border-radius:12px;padding:4px}
-.seg button{min-height:42px;border-radius:9px;font-weight:700;color:var(--mute)}.seg button[aria-selected=true]{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px #0002}
-.ulist{display:grid;gap:8px}
-.urow{display:flex;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 14px;min-height:56px;text-align:left;font-weight:700}
-.urow i{width:36px;height:36px;border-radius:50%;background:var(--acc);color:var(--accink);display:grid;place-items:center;font-style:normal;font-weight:850;text-transform:uppercase;flex:none}
-.loctog{display:flex;align-items:center;justify-content:space-between;gap:14px;max-width:520px;margin:16px auto 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 14px;cursor:pointer}
-.loctog span{display:grid}.loctog b{font-size:15px}.loctog small{font-size:13px;color:var(--mute)}
-.loctog input{position:absolute;opacity:0;width:1px;height:1px}
-.loctog i{flex:none;width:48px;height:28px;border-radius:999px;background:var(--line);position:relative;transition:background .15s}
-.loctog i::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;transition:transform .15s}
-.loctog input:checked+i{background:var(--acc)}.loctog input:checked+i::after{transform:translateX(20px)}
-.loctog input:focus-visible+i{outline:3px solid var(--acctxt);outline-offset:2px}
-#map{height:calc(100dvh - 200px - var(--top) - var(--bot));min-height:320px;border-radius:18px;overflow:hidden;border:1px solid var(--line);background:var(--panel);z-index:0}
-.pin{position:relative;width:46px;height:56px;filter:drop-shadow(0 3px 4px #0005)}
-.pin::after{content:"";position:absolute;left:50%;bottom:2px;width:14px;height:14px;background:var(--rb,var(--rc));transform:translateX(-50%) rotate(45deg);border-radius:0 0 3px 0}
-.pin-in{position:absolute;left:0;top:0;width:46px;height:46px;border-radius:50%;background:var(--rb,var(--rc));padding:3px;z-index:1}
-.pin-in div{width:100%;height:100%;border-radius:50%;overflow:hidden;background:#fff;display:grid;place-items:center}
-.pin-in img{width:100%;height:100%;object-fit:cover}.pin-in svg{width:120%;height:auto;margin-top:6px}
-.clu{width:48px;height:48px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:850;font-size:15px;border:3px solid #fff;box-shadow:0 3px 8px #0004}
-.leaflet-div-icon{background:none;border:0}
-.pop-car{width:200px}.pop-car .cv{border-radius:10px;margin-bottom:8px}
-.tiles-light{filter:grayscale(1) contrast(.82) brightness(1.07)}
-.tiles-dark{filter:invert(1) hue-rotate(180deg) grayscale(1) brightness(.82) contrast(.88)}
-#map .leaflet-control-zoom,#map .ctl{border:0;box-shadow:0 2px 10px #0002;border-radius:14px;overflow:hidden}
-#map .leaflet-bar a,#map .ctl button{width:42px;height:42px;line-height:42px;background:var(--panel);color:var(--ink);border-color:var(--line);font-size:20px;display:grid;place-items:center}
-#map .ctl button svg{width:20px;height:20px}
-#map .ctl button+button{border-top:1px solid var(--line)}
-#map .leaflet-control-attribution{background:color-mix(in srgb,var(--panel) 80%,transparent);color:var(--mute);border-radius:8px 0 0 0;font-size:10px}
-#map .leaflet-control-attribution a{color:var(--mute)}
-#map .leaflet-popup-content-wrapper,#map .leaflet-popup-tip{background:var(--panel);color:var(--ink);box-shadow:0 6px 24px #0003}
-#map .leaflet-popup-content-wrapper{border-radius:16px}
-.me{width:18px;height:18px;border-radius:50%;background:#2f7cf6;border:3px solid #fff;box-shadow:0 0 0 8px #2f7cf633}
-.leaflet-popup-content{margin:10px 12px;font:14px/1.4 Archivo,system-ui,sans-serif}
-.leaflet-popup-content b{display:block;font-size:15px}
-.pop-btn{margin-top:8px;min-height:36px;padding:0 14px;border-radius:10px;background:var(--acc);color:var(--accink);font-weight:700;width:100%}
-.myshot{position:relative;display:block;width:100%;aspect-ratio:4/3;border-radius:16px;overflow:hidden;background:var(--vf);padding:0}
-.myshot img{width:100%;height:100%;object-fit:cover;display:block}
-.myshot .tag{position:absolute;left:10px;bottom:10px;background:#000a;color:#fff;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px}
-.myshot .exp{position:absolute;right:10px;top:10px;width:34px;height:34px;border-radius:50%;background:#000a;color:#fff;display:grid;place-items:center}
-.myshot .exp svg{width:16px;height:16px}
-dialog.viewer{max-width:none;max-height:none;width:100vw;height:100dvh;margin:0;border-radius:0;background:#000;padding:0}
-dialog.viewer[open]{display:grid;place-items:center}
-dialog.viewer::backdrop{background:#000}
-.viewer img{max-width:100%;max-height:100%;object-fit:contain;touch-action:pinch-zoom}
-.vclose{position:absolute;top:calc(12px + var(--top));right:12px;width:44px;height:44px;border-radius:50%;background:#ffffff26;color:#fff;font-size:18px}
-.vcap{position:absolute;left:0;right:0;bottom:calc(16px + var(--bot));text-align:center;color:#fffc;font-size:14px;padding:0 16px}
-/* Divine: animated holographic shimmer */
-.card.holo-b,.sh .holo-b{border-color:transparent;background:linear-gradient(var(--inner,var(--panel)),var(--inner,var(--panel))) padding-box,var(--holo) border-box;background-size:100% 100%,200% 100%;animation:holob 3s linear infinite}
-.sh .holo-b{--inner:light-dark(#eef0f3,#22262c)}
-.sh .myshot.holo-b{--inner:var(--vf)}
-.chip.holo-f,.dot.holo-f,.pin.holo .pin-in,.pin.holo::after{background:var(--holo);background-size:200% 100%;animation:holof 3s linear infinite}
-@keyframes holob{from{background-position:0 0,0% 0}to{background-position:0 0,100% 0}}
-@keyframes holof{from{background-position:0% 0}to{background-position:100% 0}}
-@media(prefers-reduced-motion:reduce){.holo-b,.holo-f,.pin.holo .pin-in,.pin.holo::after{animation:none}}
-.inst{display:flex;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:10px 10px 10px 12px;margin:0 auto 14px;max-width:520px}
-.inst img{border-radius:11px;flex:none}
-.inst:not(.hide)+.vf{max-height:calc(100dvh - 330px - var(--top) - var(--bot))}.inst span{flex:1;display:grid}.inst b{font-size:15px}.inst small{font-size:13px;color:var(--mute);line-height:1.35}
-.inst .btn{min-height:40px;padding:0 14px}.inst .x{width:36px;height:36px;flex:none;color:var(--mute);font-size:15px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 max(5vw,18px)}
+header{display:flex;align-items:center;justify-content:space-between;padding:calc(18px + var(--top)) 0 10px}
+.logo{display:flex;align-items:center;gap:10px;font-stretch:125%;font-weight:850;font-size:22px;text-decoration:none}
+.logo img{width:36px;height:36px;border-radius:10px}
+.open{font-weight:700;font-size:15px;color:var(--acctxt);text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(24px,5vw,64px);align-items:center;padding:clamp(24px,5vw,56px) 0 clamp(36px,6vw,72px)}
+.hero h1{font-size:clamp(40px,6.4vw,72px);letter-spacing:-.01em}
+.hero h1 em{font-style:normal;color:var(--acctxt)}
+.lede{font-size:clamp(17px,2vw,20px);color:#c4c9d1;margin:18px 0 26px;max-width:34ch}
+.cta{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:56px;padding:0 26px;border-radius:16px;font-weight:800;font-stretch:110%;font-size:17px;text-decoration:none;white-space:nowrap}
+.btn.y{background:var(--acc);color:#fff;box-shadow:0 10px 30px #1f3fae55}
+.btn.g{border:1.5px solid var(--line);color:var(--ink)}
+.btn svg{width:22px;height:22px}
+.small{font-size:14px;color:var(--mute);margin-top:14px}
+.phone{justify-self:center;width:min(300px,78vw);aspect-ratio:9/19.5;border-radius:44px;padding:11px;background:linear-gradient(160deg,#3a3f48,#14171b);box-shadow:0 30px 80px #000a,inset 0 0 0 1px #ffffff1a;position:relative}
+.phone::before{content:"";position:absolute;top:20px;left:50%;transform:translateX(-50%);width:80px;height:22px;border-radius:14px;background:#000;z-index:3}
+.screen{position:relative;width:100%;height:100%;border-radius:34px;overflow:hidden;background:#0f1114}
+.screen img{position:absolute;left:0;right:0;top:34px;bottom:0;width:100%;height:calc(100% - 34px);object-fit:cover;object-position:top;opacity:0;transition:opacity .6s}
+.screen img.on{opacity:1}
+.dots{display:flex;gap:8px;justify-content:center;margin-top:16px}
+.dots button{width:9px;height:9px;border-radius:50%;background:var(--line);padding:0}
+.dots button.on{background:var(--acctxt);width:22px;border-radius:6px}
+section{padding:clamp(40px,6vw,80px) 0;border-top:1px solid var(--line)}
+section h2{font-size:clamp(28px,4vw,42px);margin-bottom:10px}
+.sub{color:var(--mute);margin:0 0 28px;max-width:60ch}
+.feats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.feat{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px}
+.feat i{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:#1f3fae33;color:var(--acctxt);margin-bottom:14px}
+.feat i svg{width:24px;height:24px}
+.feat h3{font-size:19px;margin-bottom:6px}
+.feat p{margin:0;color:#b9bec7;font-size:15px}
+.ladder{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px}
+.tier{border-radius:16px;padding:16px 12px;background:var(--panel);border:3px solid var(--c);text-align:center}
+.tier b{display:block;font-stretch:115%;font-size:16px;color:var(--c)}
+.tier span{font-size:13px;color:var(--mute)}
+.tier.div{--c:#a78bfa;border-color:transparent;background:linear-gradient(var(--panel),var(--panel)) padding-box,var(--holo) border-box;background-size:100% 100%,200% 100%;animation:holo 3s linear infinite}
+.tier.div b{background:var(--holo);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:holof 3s linear infinite}
+@keyframes holo{to{background-position:0 0,100% 0}}@keyframes holof{to{background-position:100% 0}}
+@media(prefers-reduced-motion:reduce){.tier.div,.tier.div b{animation:none}.screen img{transition:none}}
+.install{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:start}
 .steps{list-style:none;margin:0;padding:0;display:grid;gap:14px}
-.steps li{display:flex;gap:12px;align-items:flex-start;font-size:15px}
-.steps .n{flex:none;width:28px;height:28px;border-radius:50%;background:var(--acc);color:var(--accink);display:grid;place-items:center;font-weight:800;font-size:14px}
+.steps li{display:flex;gap:14px;align-items:flex-start;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px;font-size:16px}
+.steps .n{flex:none;width:30px;height:30px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:800;font-size:14px}
 .steps svg{width:18px;height:18px;vertical-align:-3px;color:var(--acctxt)}
-.pconly{max-width:520px;margin:0 auto;padding-top:8px}
-.qr{width:220px;height:220px;background:#fff;border-radius:18px;padding:14px;display:grid;place-items:center}
-.qr svg,.qr img{width:100%;height:100%}
-.plink{font-weight:700;margin:12px 0 0;word-break:break-all;color:var(--acctxt)}
-.toast{position:fixed;left:50%;top:calc(12px + var(--top));transform:translateX(-50%);z-index:50;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:14px;font-weight:650;max-width:calc(100% - 32px);box-shadow:0 8px 30px #0004}
+.tabs{display:flex;gap:6px;background:var(--panel);border-radius:14px;padding:5px;margin-bottom:16px;width:max-content;max-width:100%}
+.tabs button{min-height:40px;padding:0 16px;border-radius:10px;font-weight:700;color:var(--mute)}
+.tabs button[aria-selected=true]{background:#2a2e35;color:var(--ink)}
+.qrbox{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:22px;display:flex;gap:20px;align-items:center}
+.qr{width:150px;height:150px;flex:none;background:#fff;border-radius:14px;padding:10px}
+.qr svg{width:100%;height:100%}
+.qrbox p{margin:0;color:#c4c9d1}
+.qrbox b{display:block;font-size:18px;color:var(--ink);margin-bottom:4px}
+.note{font-size:14px;color:var(--mute)}
+footer{border-top:1px solid var(--line);padding:28px 0 calc(28px + var(--bot));color:var(--mute);font-size:14px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr);text-align:left}.feats{grid-template-columns:repeat(2,minmax(0,1fr))}.ladder{grid-template-columns:repeat(4,minmax(0,1fr))}.install{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.feats{grid-template-columns:minmax(0,1fr)}.ladder{grid-template-columns:repeat(2,minmax(0,1fr))}.tier.div{grid-column:span 2}.btn{width:100%}.qrbox{flex-direction:column;align-items:flex-start}}
 </style>
 </head>
 <body>
+<div class="wrap">
+  <header>
+    <a class="logo" href="./"><img src="icons/icon-192.png" alt="">Cardex</a>
+    <a class="open" href="app/">Open in browser →</a>
+  </header>
 
-<!-- CAMERA -->
-<section class="view" id="v-cam">
-  <div class="pconly hide" id="pcOnly">
-    <h1 style="font-size:28px;margin-bottom:6px">Catch cars on your phone</h1>
-    <p class="note" style="font-size:15px;margin:0 0 18px">The camera only works in the Cardex phone app, so every catch is a real car you saw in person. Scan this with your phone, or open the link there.</p>
-    <div class="qr" id="pcQr" aria-label="QR code for Cardex"></div>
-    <p class="plink" id="pcLink"></p>
-    <p class="note" style="margin:18px 0 0">On this computer you can still browse your collection, look up cars, see your map and find other players.</p>
-    <div class="acts" style="margin-top:14px;max-width:420px"><button class="btn g" data-go="col">My collection</button><button class="btn y" data-go="search">Search cars</button></div>
-  </div>
-  <div id="camUi">
-  <div class="vh"><h1>Cardex</h1><span class="note" id="camCount"></span></div>
-  <div class="inst hide" id="inst"><img src="icons/icon-192.png" alt="" width="44" height="44"><span><b>Get the Cardex app</b><small>Add it to your home screen</small></span><button class="btn y" id="instGo">Install</button><button class="x" id="instX" aria-label="Not now">✕</button></div>
-  <div class="vf" id="vf">
-    <i class="br a"></i><i class="br b"></i><i class="br c"></i><i class="br d"></i>
-    <video id="video" playsinline muted class="hide"></video>
-    <img class="shot hide" id="shot" alt="">
-    <div class="idle" id="idle">
-      <svg id="idleCar" viewBox="10 20 304 108" fill="none" aria-hidden="true"></svg>
-      <p id="idleTxt">Point at a real car and tap the shutter</p>
-      <button class="pill" id="startCam">Turn on camera</button>
+  <div class="hero">
+    <div>
+      <h1>Catch <em>real</em> cars.<br>Build your garage.</h1>
+      <p class="lede">Snap any car you see. Cardex tells you exactly what it is, what it's worth and how rare it is, then adds it to your collection.</p>
+      <div class="cta">
+        <button class="btn y" id="installBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/></svg><span id="installTxt">Get the app</span></button>
+        <a class="btn g" href="app/">Try it in your browser</a>
+      </div>
+      <p class="small" id="heroNote">Free. No app store, no sign-up needed to start.</p>
     </div>
-    <div class="sweep"></div>
-    <div class="live hide" id="live"></div>
-    <div class="msg hide" id="msg"></div>
+    <div>
+      <div class="phone" aria-label="Screens from the Cardex app">
+        <div class="screen" id="screen">
+          <img src="screenshots/camera.jpg" alt="Camera screen" class="on">
+          <img src="screenshots/collection.jpg" alt="Collection screen" loading="lazy">
+          <img src="screenshots/map.jpg" alt="Catch map screen" loading="lazy">
+          <img src="screenshots/search.jpg" alt="Search screen" loading="lazy">
+        </div>
+      </div>
+      <div class="dots" id="dots" role="tablist" aria-label="Choose a screen"></div>
+    </div>
   </div>
-  <div class="shutter-row"><button class="shutter" id="shutter" aria-label="Take photo"><i></i></button></div>
-  <label class="loctog hide" id="locTog"><span><b>Save catch location</b><small id="locSub">Pins your catches on your private map</small></span><input type="checkbox" id="locOn" role="switch"><i></i></label>
-  <p class="hint">Only real, full-size cars count. Toys and photos of screens get rejected.</p>
-  <input type="file" id="camIn" accept="image/*" capture="environment" class="hide">
+</div>
+
+<section>
+  <div class="wrap">
+    <h2>Everything a car spotter needs</h2>
+    <p class="sub">Works on iPhone and Android. Install it once and it opens full screen, just like any other app.</p>
+    <div class="feats">
+      <div class="feat"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></i><h3>Snap to catch</h3><p>Point your camera at a real car. Cardex works out the make, model and year in seconds.</p></div>
+      <div class="feat"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg></i><h3>Rarity by value</h3><p>Every catch gets a tier from Common to Divine, based on what the car is worth today.</p></div>
+      <div class="feat"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg></i><h3>Your collection</h3><p>Specs, price, your own photo and garage value for every car you've caught.</p></div>
+      <div class="feat"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 21s-6.5-5.6-6.5-11A6.5 6.5 0 0 1 18.5 10c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg></i><h3>Catch map</h3><p>Pin where you found each car on your own private map.</p></div>
+      <div class="feat"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></i><h3>Look up any car</h3><p>Search every brand and model, see photos, specs and prices before you go hunting.</p></div>
+      <div class="feat"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8.5" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></i><h3>Show it off</h3><p>Make an account with just a username and check out other players' collections.</p></div>
+    </div>
   </div>
 </section>
 
-<!-- COLLECTION -->
-<section class="view hide" id="v-col">
-  <div class="vh"><h1>Collection</h1><div style="display:flex;gap:6px;align-items:center"><button class="link" id="selBtn">Select</button><button class="acct" id="acctBtn" aria-label="Account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8.5" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span id="acctName"></span></button></div></div>
-  <div class="stats">
-    <div class="stat"><b id="sCount">0</b><span>Cars</span></div>
-    <div class="stat"><b id="sValue">$0</b><span>Garage value</span></div>
-    <div class="stat"><b id="sRare">–</b><span>Rarest</span></div>
-  </div>
-  <div class="bar">
-    <input class="field" id="q" type="search" placeholder="Filter" aria-label="Filter collection">
-    <select class="field" id="sort" aria-label="Sort">
-      <option value="new">Newest</option><option value="value">Value</option><option value="rarity">Rarity</option><option value="year">Year</option><option value="name">A–Z</option>
-    </select>
-  </div>
-  <div class="grid" id="grid"></div>
-  <div class="empty hide" id="empty">No cars yet. Head to the camera and catch your first one.</div>
-  <div class="pager hide" id="pager"><button id="prev" aria-label="Previous page">‹</button><span id="pg"></span><button id="next" aria-label="Next page">›</button></div>
-  <p class="note" id="banner" style="text-align:center;margin-top:14px">Loading…</p>
-</section>
-
-<!-- MAP -->
-<section class="view hide" id="v-map">
-  <div class="vh"><h1>Catch map</h1><span class="note" id="mapCount"></span></div>
-  <div id="map"></div>
-  <p class="note" id="mapNote" style="margin:10px 0 0"></p>
-</section>
-
-<!-- SEARCH -->
-<section class="view hide" id="v-search">
-  <div class="vh"><h1>Search</h1></div>
-  <div class="seg hide" id="sSeg" style="margin-bottom:12px"><button type="button" id="segCars" aria-selected="true">Cars</button><button type="button" id="segPlayers" aria-selected="false">Players</button></div>
-  <div id="prof" class="hide">
-    <button class="link" id="profBack" style="padding:0;margin-bottom:6px">‹ Back</button>
-    <div class="top" style="margin-bottom:12px"><h2 id="profName" style="font-size:26px"></h2></div>
-    <div class="stats"><div class="stat"><b id="pCount">0</b><span>Cars</span></div><div class="stat"><b id="pValue">$0</b><span>Garage value</span></div><div class="stat"><b id="pRare">–</b><span>Rarest</span></div></div>
-    <div class="grid" id="pGrid"></div>
-    <div class="empty hide" id="pEmpty">No cars caught yet.</div>
-  </div>
-  <div id="sMain">
-  <form class="sform" id="sform">
-    <input class="field" id="sq" type="search" placeholder="Any car, even a rough idea" aria-label="Search cars" autocomplete="off">
-    <button class="btn y" type="submit">Go</button>
-  </form>
-  <div class="sugs" id="sugs"></div>
-  <p class="err hide" id="sErr"></p>
-  <div class="sbar hide" id="sBar">
-    <select class="field" id="sSort" aria-label="Sort results"><option value="best">Best match</option><option value="priceDesc">Price: high to low</option><option value="priceAsc">Price: low to high</option><option value="new">Newest first</option><option value="old">Oldest first</option><option value="rare">Rarest first</option><option value="az">A–Z</option></select>
-    <select class="field" id="sEra" aria-label="Filter by decade"><option value="">Any year</option><option value="2020">2020s</option><option value="2010">2010s</option><option value="2000">2000s</option><option value="1990">1990s</option><option value="1980">1980s</option><option value="1970">1970s</option><option value="1960">1960s</option><option value="0">Before 1960</option></select>
-    <select class="field" id="sBody" aria-label="Filter by body type"><option value="">Any type</option><option value="sedan">Sedan</option><option value="coupe">Coupe</option><option value="hatchback">Hatchback</option><option value="suv">SUV</option><option value="truck">Truck</option><option value="van">Van</option><option value="convertible">Convertible</option><option value="supercar">Supercar</option><option value="wagon">Wagon</option></select>
-    <select class="field" id="sPrice" aria-label="Filter by price"><option value="">Any price</option><option value="0-20000">Under $20k</option><option value="20000-50000">$20k–$50k</option><option value="50000-150000">$50k–$150k</option><option value="150000-1000000">$150k–$1M</option><option value="1000000-1e12">$1M+</option></select>
-  </div>
-  <p class="note hide" id="sShown" style="margin:0 0 10px"></p>
-  <div class="grid" id="sGrid"></div>
-  <div id="uList" class="ulist"></div>
+<section>
+  <div class="wrap">
+    <h2>How rare is your catch?</h2>
+    <p class="sub">Rarity comes from what the car is worth today. Toys and photos of screens don't count. Only real cars, caught in person.</p>
+    <div class="ladder">
+      <div class="tier" style="--c:var(--common)"><b>Common</b><span>under $20k</span></div>
+      <div class="tier" style="--c:var(--uncommon)"><b>Uncommon</b><span>$20k–$50k</span></div>
+      <div class="tier" style="--c:var(--rare)"><b>Rare</b><span>$50k–$150k</span></div>
+      <div class="tier" style="--c:var(--epic)"><b>Epic</b><span>$150k–$1M</span></div>
+      <div class="tier" style="--c:var(--legendary)"><b>Legendary</b><span>$1M–$5M</span></div>
+      <div class="tier" style="--c:var(--mythic)"><b>Mythic</b><span>$5M–$10M</span></div>
+      <div class="tier div"><b>Divine</b><span>$10M+</span></div>
+    </div>
   </div>
 </section>
 
-<div class="selbar hide" id="selbar"><div><span id="selN">0 selected</span><button class="btn g" id="selPage">All on page</button><button class="btn y" id="selDel">Delete</button></div></div>
-
-<nav class="tabs" aria-label="Main">
-  <button data-tab="cam" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Camera</button>
-  <button data-tab="col"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>Collection</button>
-  <button data-tab="map" id="mapTab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 21s-6.5-5.6-6.5-11A6.5 6.5 0 0 1 18.5 10c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg>Map</button>
-  <button data-tab="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>Search</button>
-</nav>
-
-<dialog id="sheet"><div class="sh">
-  <div class="cv" id="hHero"></div>
-  <div class="top"><div><h3 id="hName"></h3><div class="yr" id="hYear"></div></div><span class="chip" id="hRare"></span></div>
-  <div class="price"><div><b id="hVal"></b><span>Value today (est.)</span></div><div><b id="hMsrp"></b><span>Price when new</span></div></div>
-  <dl class="spec" id="hSpec"></dl>
-  <div class="fact" id="hFact"></div>
-  <div class="mine hide" id="hMine"><img id="hMineImg" alt="Your photo"><span id="hMineTxt"></span></div>
-  <div class="note" id="hTier"></div>
-  <div class="note" id="hNote"></div>
-  <div class="acts" id="hActs"></div>
-  <form class="fix hide" id="fix"><input class="field" id="fixIn" placeholder="Wrong car? Type what it is" aria-label="Correct the car"><button class="btn g" type="submit">Rescan</button></form>
-  <p class="note" style="margin:0">Prices are AI estimates in US dollars, not quotes.</p>
-</div></dialog>
-<dialog id="acctDlg"><div class="sh">
-  <div id="acctOut">
-    <h3 style="font-size:24px">Save your cars</h3>
-    <p class="note" style="margin:6px 0 14px">Just a username and password. Your collection follows you to any phone, and other players can look it up.</p>
-    <div class="seg" role="tablist"><button type="button" id="segUp" aria-selected="true">Create account</button><button type="button" id="segIn" aria-selected="false">Log in</button></div>
-    <form id="acctForm" style="display:grid;gap:10px;margin-top:14px">
-      <input class="field" id="aUser" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Username (letters, numbers, _)" aria-label="Username" maxlength="20" pattern="[a-z0-9_]{3,20}">
-      <input class="field" id="aPass" type="password" autocomplete="new-password" placeholder="Password (6+ characters)" aria-label="Password" maxlength="200">
-      <p class="err hide" id="aErr" style="margin:0"></p>
-      <button class="btn y" type="submit" id="aGo">Create account</button>
-      <p class="note" style="margin:0" id="aWarn">There’s no email, so a forgotten password can’t be reset. Write it down somewhere safe.</p>
-    </form>
+<section id="install">
+  <div class="wrap install">
+    <div>
+      <h2>Install Cardex</h2>
+      <p class="sub">It takes about ten seconds. Cardex lives on your home screen like a normal app.</p>
+      <div class="tabs" role="tablist">
+        <button role="tab" id="tIos" aria-selected="true">iPhone</button>
+        <button role="tab" id="tAnd" aria-selected="false">Android</button>
+      </div>
+      <ol class="steps" id="sIos">
+        <li><span class="n">1</span><span>Open this page in <b>Safari</b>.</span></li>
+        <li><span class="n">2</span><span>Tap the <b>Share</b> button <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="Share icon"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>.</span></li>
+        <li><span class="n">3</span><span>Choose <b>Add to Home Screen</b>, then tap <b>Add</b>.</span></li>
+      </ol>
+      <ol class="steps hide" id="sAnd">
+        <li><span class="n">1</span><span>Open this page in <b>Chrome</b>.</span></li>
+        <li><span class="n">2</span><span>Tap <b>Get the app</b> at the top of this page, or the <b>⋮</b> menu → <b>Install app</b>.</span></li>
+        <li><span class="n">3</span><span>Tap <b>Install</b>. Cardex appears with your other apps.</span></li>
+      </ol>
+      <p class="note" id="inAppNote" style="margin-top:14px"></p>
+    </div>
+    <div class="qrbox" id="qrBox">
+      <div class="qr" id="qr" aria-label="QR code to open Cardex on your phone"></div>
+      <p><b>On a computer?</b>Scan this with your phone's camera to open Cardex there. Catching cars works on phones only.</p>
+    </div>
   </div>
-  <div id="acctIn" class="hide" style="display:grid;gap:12px">
-    <h3 style="font-size:24px" id="aHello"></h3>
-    <p class="note" style="margin:0" id="aSync"></p>
-    <p class="note" style="margin:0">Your collection is public: other players can find it by searching your username in Search → Players. Your own photos stay private.</p>
-    <div class="acts"><button class="btn r" id="aOut">Log out</button><button class="btn y" id="aClose">Done</button></div>
-  </div>
-</div></dialog>
-<dialog class="viewer" id="viewer" aria-label="Your photo"><img id="vImg" alt="Your photo"><button class="vclose" id="vClose" aria-label="Close">✕</button><div class="vcap" id="vCap"></div></dialog>
-<dialog id="iosDlg"><div class="sh">
-  <h3 style="font-size:24px">Install Cardex</h3>
-  <ol class="steps">
-    <li><span class="n">1</span><span>Tap the <b>Share</b> button <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="Share icon"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg> at the bottom of Safari (top on iPad).</span></li>
-    <li><span class="n">2</span><span>Scroll down and tap <b>Add to Home Screen</b>. You may need to tap <b>More</b> first.</span></li>
-    <li><span class="n">3</span><span>Tap <b>Add</b>. Cardex appears on your home screen.</span></li>
-  </ol>
-  <p class="note" id="iosNote" style="margin:0">This only works in Safari. If you opened Cardex in another app, open it in Safari first.</p>
-  <button class="btn y" id="iosOk">Got it</button>
-</div></dialog>
-<div class="toast hide" id="toast"></div>
+</section>
+
+<div class="wrap">
+  <footer>
+    <span>Cardex · Prices are estimates, not quotes.</span>
+    <a href="app/">Open Cardex →</a>
+  </footer>
+</div>
 
 <script>
 {
-const $=id=>document.getElementById(id);
-const W=window,CFG=W.CARDEX_CONFIG||{},IN_CLAUDE=!!(W.claude&&W.claude.use);
-const use=n=>IN_CLAUDE?W.claude.use(n).catch(()=>null):Promise.resolve(null);
-const RANK={common:0,uncommon:1,rare:2,epic:3,legendary:4,mythic:5,divine:6};
-const BODIES=['sedan','coupe','hatchback','suv','truck','van','convertible','supercar','wagon'];
-const PAGE=12;
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const money=n=>typeof n==='number'&&isFinite(n)&&n>0?'$'+Math.round(n).toLocaleString('en-US'):'—';
-const short=n=>!n?'$0':n>=1e6?'$'+(n/1e6).toFixed(1)+'M':n>=1e4?'$'+Math.round(n/1e3)+'k':money(n);
-const rar=r=>RANK[String(r).toLowerCase()]!=null?String(r).toLowerCase():'common';
-// Rarity comes from what the car is worth today.
-const TIERS=[[1e7,'divine'],[5e6,'mythic'],[1e6,'legendary'],[150000,'epic'],[50000,'rare'],[20000,'uncommon'],[0,'common']];
-const tierOf=v=>{v=Number(v)||0;return TIERS.find(t=>v>=t[0])[1]};
-const rarOf=c=>c&&c.value?tierOf(c.value):rar(c&&c.rarity);
-const okImg=u=>typeof u==='string'&&/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(u);
-const okData=u=>typeof u==='string'&&u.startsWith('data:image/');
-const str=(v,m=80)=>v==null?'':String(v).slice(0,m);
-const num=v=>{const n=Number(v);return isFinite(n)&&n>0?n:null};
-const nameOf=c=>[c.make,c.model].filter(Boolean).join(' ');
-let canImg=false,cars=[],page=0,selecting=false,sel=new Set(),pending=null,lastBlob=null,lastThumb='',stream=null,noLive=false,sample=null,busy=false,results=[],sheetCar=null,webImgs=true;
+const $ = id => document.getElementById(id);
+const ua = navigator.userAgent;
+const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isAndroid = /Android/i.test(ua);
+const isPhone = isIOS || isAndroid || /Mobile/i.test(ua) || !!(navigator.userAgentData && navigator.userAgentData.mobile);
+const inAppBrowser = /Instagram|FBAN|FBAV|Snapchat|TikTok|Line\/|GSA/i.test(ua);
+const isSafari = isIOS && /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS/.test(ua) && !inAppBrowser;
 
-function toast(t){const e=$('toast');e.textContent=t;e.classList.remove('hide');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.add('hide'),2800)}
-function norm(r){return{make:str(r.make),model:str(r.model),year:str(r.year,20),trim:str(r.trim),body:BODIES.includes(String(r.body).toLowerCase())?String(r.body).toLowerCase():'sedan',
- paint:/^#[0-9a-f]{6}$/i.test(r.paint||'')?r.paint:'#8a8f98',color:str(r.color,30),engine:str(r.engine),hp:num(r.hp),drivetrain:str(r.drivetrain,20),topSpeed:num(r.topSpeed),
- zeroTo60:num(r.zeroTo60),origin:str(r.origin,40),msrpNew:num(r.msrpNew),value:num(r.value),rarity:tierOf(num(r.value)),fact:str(r.fact,240),wiki:str(r.wiki,120),confidence:str(r.confidence,10)}}
+// Phone screens in the mock-up
+const imgs = [...$('screen').querySelectorAll('img')];
+let cur = 0, timer = 0;
+$('dots').innerHTML = imgs.map((im, i) => `<button role="tab" aria-label="${im.alt}" ${i ? '' : 'class="on"'}></button>`).join('');
+const dots = [...$('dots').children];
+function show(i) { cur = (i + imgs.length) % imgs.length; imgs.forEach((im, k) => im.classList.toggle('on', k === cur)); dots.forEach((d, k) => d.classList.toggle('on', k === cur)); }
+dots.forEach((d, i) => d.onclick = () => { show(i); clearInterval(timer); });
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) timer = setInterval(() => show(cur + 1), 3000);
 
-/* ---------- drawn car art: fallback cover when no photo loads ---------- */
-const A1='L264,104 A18,18 0 0 0 228,104 L96,104 A18,18 0 0 0 60,104',A2='L266,102 A20,20 0 0 0 226,102 L98,102 A20,20 0 0 0 58,102';
-const SH={
- sedan:{b:`M20,96 C20,84 28,78 40,76 L92,70 L128,46 C134,42 142,40 150,40 L206,40 C216,40 224,43 230,48 L256,70 L290,76 C300,78 304,84 304,94 L304,100 Q304,104 300,104 ${A1} L26,104 Q20,104 20,98 Z`,w:'M106,70 L134,48 L178,48 L178,70 Z M186,70 L186,48 L210,48 C216,48 220,50 224,54 L240,70 Z',h:[30,84],t:[298,82]},
- coupe:{b:`M20,96 C20,86 28,80 40,78 L96,72 L130,50 C136,46 144,44 152,44 L196,44 C208,44 218,48 228,54 L270,74 L292,78 C300,80 304,86 304,94 L304,100 Q304,104 300,104 ${A1} L26,104 Q20,104 20,98 Z`,w:'M108,72 L136,52 L176,52 L176,72 Z M184,72 L184,52 L200,52 C208,52 216,56 224,60 L246,72 Z',h:[30,86],t:[298,84]},
- hatchback:{b:`M30,96 C30,86 36,80 48,78 L96,72 L128,46 C134,42 142,40 150,40 L240,40 C250,40 256,44 260,52 L278,74 C286,78 290,84 290,94 L290,100 Q290,104 286,104 ${A1} L36,104 Q30,104 30,98 Z`,w:'M106,72 L134,48 L182,48 L182,72 Z M190,72 L190,48 L242,48 C248,48 252,52 254,56 L266,72 Z',h:[40,86],t:[286,80]},
- suv:{b:`M18,94 C18,80 24,72 38,70 L88,64 L114,36 C118,32 124,30 132,30 L272,30 C280,30 286,34 288,42 L296,66 C302,70 306,78 306,90 L306,98 Q306,102 302,102 ${A2} L24,102 Q18,102 18,96 Z`,w:'M100,64 L122,38 L176,38 L176,64 Z M184,64 L184,38 L232,38 L232,64 Z M240,64 L240,38 L276,38 C280,38 282,40 283,44 L288,64 Z',h:[26,80],t:[300,74],big:1},
- truck:{b:`M18,94 C18,80 24,72 38,70 L92,64 L114,36 C118,32 124,30 132,30 L184,30 C190,30 194,34 194,40 L194,64 L300,64 C304,64 306,66 306,70 L306,98 Q306,102 302,102 ${A2} L24,102 Q18,102 18,96 Z`,w:'M102,64 L122,38 L150,38 L150,64 Z M158,64 L158,38 L184,38 L184,64 Z',h:[26,80],t:[302,72],big:1},
- van:{b:`M18,94 C18,78 26,66 40,62 L78,34 C84,28 92,26 102,26 L290,26 C298,26 304,32 304,40 L306,98 Q306,102 302,102 ${A2} L24,102 Q18,102 18,96 Z`,w:'M84,58 L104,34 L150,34 L150,58 Z M158,58 L158,34 L210,34 L210,58 Z M218,58 L218,34 L290,34 L292,58 Z',h:[26,78],t:[300,70],big:1},
- convertible:{b:`M20,96 C20,86 28,80 40,78 L104,72 L128,70 L250,70 L290,76 C300,78 304,86 304,94 L304,100 Q304,104 300,104 ${A1} L26,104 Q20,104 20,98 Z`,w:'M124,70 L142,50 L148,50 L134,70 Z M176,70 L178,58 C179,54 186,54 187,58 L188,70 Z',h:[30,86],t:[298,82]},
- supercar:{b:`M16,94 C16,86 22,82 34,80 L110,70 L150,52 C156,49 162,48 170,48 L200,48 C214,48 228,54 240,62 L292,76 C302,80 306,86 306,94 L306,100 Q306,104 302,104 ${A1} L22,104 Q16,104 16,98 Z`,w:'M124,70 L156,54 L196,54 C206,54 216,58 226,64 L232,70 Z',h:[26,88],t:[300,84]},
- wagon:{b:`M20,96 C20,84 28,78 40,76 L92,70 L128,46 C134,42 142,40 150,40 L272,40 C280,40 284,44 286,50 L292,74 C300,78 304,84 304,94 L304,100 Q304,104 300,104 ${A1} L26,104 Q20,104 20,98 Z`,w:'M106,70 L134,48 L178,48 L178,70 Z M186,70 L186,48 L228,48 L228,70 Z M236,70 L236,48 L270,48 C274,48 276,50 277,54 L282,70 Z',h:[30,84],t:[298,80]}};
-function shade(h,p){const n=parseInt(h.slice(1),16),f=p<0?0:255,a=Math.abs(p);const c=[n>>16,n>>8&255,n&255].map(v=>Math.round(v+(f-v)*a));return'#'+c.map(v=>v.toString(16).padStart(2,'0')).join('')}
-let artN=0;
-function art(c){const s=SH[c.body]||SH.sedan,p=/^#[0-9a-f]{6}$/i.test(c.paint||'')?c.paint:'#8a8f98',id='g'+(artN++),cy=s.big?102:104,r=s.big?18:16;
- const wh=[78,246].map(x=>`<circle cx="${x}" cy="${cy}" r="${r}" fill="#15171b"/><circle cx="${x}" cy="${cy}" r="${r*.58}" fill="#a3a9b2"/><circle cx="${x}" cy="${cy}" r="${r*.2}" fill="#2b2f36"/>`).join('');
- return`<svg viewBox="0 18 320 108" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${shade(p,.28)}"/><stop offset=".55" stop-color="${p}"/><stop offset="1" stop-color="${shade(p,-.35)}"/></linearGradient></defs>
- <ellipse cx="162" cy="121" rx="150" ry="5" fill="#000" opacity=".22"/><path d="${s.b}" fill="url(#${id})" stroke="${shade(p,-.45)}" stroke-width="1.5"/><path d="${s.w}" fill="#1c2632" opacity=".92"/>
- <ellipse cx="${s.h[0]}" cy="${s.h[1]}" rx="7" ry="3.5" fill="#fff6c8"/><ellipse cx="${s.t[0]}" cy="${s.t[1]}" rx="4" ry="4" fill="#e0262b"/>${wh}</svg>`}
-function cover(c,big,eager){const u=c.img;return`<div class="cv" style="--rc:var(--${rarOf(c)})" data-b="${esc(c.body)}" data-p="${esc(c.paint)}">${okImg(u)?`<img class="bg" src="${esc(u)}" alt="" aria-hidden="true" loading="lazy" decoding="async"><img src="${esc(u)}" alt="" width="480" height="360" ${eager?'fetchpriority="high"':'loading="lazy"'} decoding="async"${big&&okImg(c.imgL)?` data-hi="${esc(c.imgL)}"`:''}>${big?'<span class="credit">Photo: Wikipedia</span>':''}`:art(c)}</div>`}
-// A photo that fails to load swaps to the drawn art.
-// Fade images in as they arrive; on the detail page swap to the sharp version once it has downloaded.
-document.addEventListener('load',e=>{const im=e.target;if(im.tagName!=='IMG')return;im.classList.add('ld');
- const hi=im.dataset.hi;if(hi){delete im.dataset.hi;const pre=new Image();pre.decoding='async';pre.onload=()=>{if(im.isConnected)im.src=hi};pre.src=hi}},true);
-document.addEventListener('error',e=>{const im=e.target;if(im.tagName!=='IMG'||!im.parentElement||!im.parentElement.classList.contains('cv'))return;const d=im.parentElement;d.innerHTML=art({body:d.dataset.b,paint:d.dataset.p})},true);
+// Install steps for this device
+function tab(ios) { $('tIos').setAttribute('aria-selected', ios); $('tAnd').setAttribute('aria-selected', !ios); $('sIos').classList.toggle('hide', !ios); $('sAnd').classList.toggle('hide', ios); }
+$('tIos').onclick = () => tab(true); $('tAnd').onclick = () => tab(false);
+tab(!isAndroid);
+if (isPhone) $('qrBox').classList.add('hide');
+if (inAppBrowser) $('inAppNote').textContent = 'You opened this inside another app. Open it in ' + (isIOS ? 'Safari' : 'Chrome') + ' to install.';
+else if (isIOS && !isSafari) $('inAppNote').textContent = 'On iPhone, installing only works in Safari. Copy this link into Safari.';
 
-/* ---------- car photos from Wikipedia (one batched request, small thumbnails, cached) ---------- */
-const imgCache=new Map((()=>{try{return JSON.parse(localStorage.getItem('cardex_img5')||'[]')}catch(_){return[]}})());
-function saveImgCache(){try{localStorage.setItem('cardex_img5',JSON.stringify([...imgCache].filter(e=>e[1]).slice(-400)))}catch(_){}}
-function timed(url,ms){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);return fetch(url,{signal:c.signal}).then(r=>r.json()).finally(()=>clearTimeout(t))}
-const WAPI='https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&prop=pageimages&piprop=thumbnail&pithumbsize=480&redirects=1';
-// Find a photo of the right generation. Search Wikipedia for the model's articles, read each one's intro,
-// and pick the article whose production years include the car's year (e.g. a 2005 Mustang -> "fifth generation").
-const photoKey=c=>`${c.year||''} ${nameOf(c)}`.trim().toLowerCase();
-const baseModel=c=>String(c.model||'').split(/\s+/)[0];
-const pagesCache=new Map();
-async function searchPages(q){if(pagesCache.has(q))return pagesCache.get(q);
- const p=timed(WAPI.replace('prop=pageimages','prop=pageimages|extracts')+'&exintro=1&explaintext=1&exlimit=20&exchars=1200&generator=search&gsrlimit=15&gsrnamespace=0&gsrsearch='+encodeURIComponent(q),7000)
-  .then(j=>Object.values(j.query?.pages||{}).sort((a,b)=>(a.index||0)-(b.index||0)));
- pagesCache.set(q,p);return p}
-function yearRanges(text){const out=[],now=new Date().getFullYear(),t=String(text||'').replace(/–|—/g,'-');
- for(const m of t.matchAll(/\b((?:19|20)\d{2})\s*(?:-|to|until|through)\s*((?:19|20)\d{2}|present)\b/gi))out.push([+m[1],/present/i.test(m[2])?now+1:+m[2]]);
- for(const m of t.matchAll(/\bsince\s+((?:19|20)\d{2})\b/gi))out.push([+m[1],now+1]);
- return out}
-// Picks the narrowest generation article whose production years include the car's year.
-async function genPhoto(c){
- const y=parseInt(c.year),model=baseModel(c);if(!c.make||!model||!y)return'';
- const [a,b]=await Promise.all([searchPages(`${c.make} ${model}`),searchPages(`${c.make} ${model} generation`)]);
- const seen=new Set(),pages=[];[...a,...b].forEach((p,i)=>{if(!seen.has(p.pageid)){seen.add(p.pageid);pages.push({...p,rank:i})}});
- const M=model.toLowerCase();let best=null,bestScore=-1;
- for(const pg of pages){
-  if(!pg.thumbnail?.source||!pg.title.toLowerCase().includes(M))continue;
-  if(/racing|race car|motorsport|concept|\bcup\b|nascar|\bgt[234]\b|\brs\b|safari|police|spyder|raptor|shelby/i.test(pg.title)&&!(c.model+' '+c.trim).toLowerCase().includes(pg.title.split(' ').pop().toLowerCase().replace(/[()]/g,'')))continue;
-  const spans=yearRanges(pg.title+' '+(pg.extract||'').slice(0,700)).filter(([x,z])=>y>=x&&y<=z).map(([x,z])=>z-x);
-  if(!spans.length)continue;
-  const score=10-Math.min(Math.min(...spans),40)/4+(/generation|\(\w*\d\w*\)|\bmk|series/i.test(pg.title)?2:0)-pg.rank*0.03;
-  if(score>bestScore){bestScore=score;best=pg}}
- return best?best.thumbnail.source:''}
-async function wikiThumb(params){const j=await timed(WAPI+params,6000);const pg=Object.values(j.query?.pages||{}).sort((a,b)=>(a.index||0)-(b.index||0)).find(p=>p.thumbnail?.source);return pg?.thumbnail?.source||''}
-async function photos(list){
- if(!webImgs)return;
- const need=list.filter(c=>!c.img&&(c.make||c.model)&&!imgCache.has(photoKey(c)));
- try{
-  await Promise.all(need.map(async c=>{
-   const key=photoKey(c);let src='';
-   // 1) the generation whose years match, 2) the AI's article title, 3) the model's main article
-   const tries=[()=>genPhoto(c),()=>c.wiki?wikiThumb('&titles='+encodeURIComponent(c.wiki)):'',()=>wikiThumb('&titles='+encodeURIComponent(`${c.make} ${baseModel(c)}`))];
-   for(const t of tries){if(src)break;try{src=await t()}catch(_){}}
-   imgCache.set(key,src);
-  }));
- }catch(_){webImgs=false;return}
- saveImgCache();
- list.forEach(c=>{if(!c.img){const u=imgCache.get(photoKey(c));if(okImg(u)){c.img=u;c.imgL=u.replace(/\/\d+px-/,'/960px-')}}});
+// The install button: Android's real install prompt, or jump to the steps
+let deferred = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; $('installTxt').textContent = 'Install Cardex'; });
+addEventListener('appinstalled', () => { $('installTxt').textContent = 'Installed! Open it from your home screen'; deferred = null; });
+if (!isPhone) { $('installTxt').textContent = 'Get it on your phone'; $('heroNote').textContent = 'Scan the QR code below with your phone, or try Cardex in this browser.'; }
+$('installBtn').onclick = async () => {
+  if (deferred) { deferred.prompt(); await deferred.userChoice.catch(() => null); deferred = null; return; }
+  $('install').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+};
+
+// QR code for computers
+if (!isPhone) {
+  const s = document.createElement('script');
+  s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';
+  s.onload = () => { const q = qrcode(0, 'M'); q.addData(location.href.split('#')[0]); q.make(); $('qr').innerHTML = q.createSvgTag({ cellSize: 6, margin: 0, scalable: true }); };
+  s.onerror = () => $('qr').classList.add('hide');
+  document.head.appendChild(s);
 }
-
-/* ---------- AI ---------- */
-const FIELDS=`{"make":"Toyota","model":"Supra","year":"1998","trim":"Turbo","body":"coupe","paint":"#c8102e","color":"Red","engine":"3.0L twin-turbo I6","hp":320,"drivetrain":"RWD","topSpeed":155,"zeroTo60":4.6,"origin":"Japan","msrpNew":40000,"value":95000,"fact":"One short fun fact.","wiki":"Toyota Supra"}`;
-const RULES=`Field rules: body is one of sedan, coupe, hatchback, suv, truck, van, convertible, supercar, wagon. paint is a hex colour. msrpNew = original US base price in USD (number). value = typical current US market value in USD in average condition (number). hp, topSpeed (mph), zeroTo60 (seconds) are numbers or null. wiki = the exact title of the English Wikipedia article for this model or generation.`;
-const SCAN=h=>`You are the recognition engine of Cardex, a game where people collect cars by photographing real ones in person.
-Step 1, anti-cheat. Decide whether this photo shows a REAL, FULL-SIZE vehicle photographed in person. Reject it if the car is a toy, die-cast, scale model, model kit, LEGO, RC car or keychain (judge scale against the surroundings: fingers, tables, carpet, shelves, packaging; very shallow depth of field; plastic sheen; simplified details), or if the photo is of a screen, monitor, TV, phone, printed photo, poster, magazine or billboard (pixel grid, moiré, bezels, screen glare, paper edges), or a video-game render, drawing or AI image. When genuinely in doubt, reject.
-If rejected reply ONLY: {"is_car":false,"kind":"toy|screen|print|render|none","reason":"short friendly reason"}
-Step 2. Otherwise identify the main car as precisely as you can (make, model, generation, likely year, trim if visible). paint = the car's actual colour in the photo.${h?`\nThe player says this car is: "${h.slice(0,120)}". Trust that unless the photo clearly contradicts it.`:''}
-Reply ONLY one JSON object: {"is_car":true,"confidence":"high|medium|low",${FIELDS.slice(1)}
-${RULES}`;
-const LIST_FIELDS=`{"make":"Toyota","model":"Supra","year":"1998","trim":"Turbo","body":"coupe","paint":"#c8102e","value":95000,"msrpNew":40000,"wiki":"Toyota Supra"}`;
-const SEARCH=(q,ex=[])=>`You are the car encyclopedia of Cardex. The user searched: "${q.slice(0,120)}". It may be partial, misspelled or vague. Return up to 30 real production cars that match, best first, one per distinct model or generation. If it is a brand or a brand nickname (lambo, chevy, beemer, vw), list EVERY model that brand has made, current and classic, one per model, newest first. If it names one model or asks for its versions, list EVERY generation, trim, special edition and performance version of that model, oldest to newest.${ex.length?` Do NOT include: ${ex.slice(0,80).join('; ')}.`:''} year = one model year. paint = most iconic colour (hex). value = current US market value in USD. msrpNew = original US base price.
-Reply ONLY one JSON object: {"results":[${LIST_FIELDS}]}`;
-const CAR=c=>`Give full details for this car: ${[c.year,c.make,c.model,c.trim].filter(Boolean).join(' ').slice(0,120)}.
-Reply ONLY one JSON object: ${FIELDS}
-${RULES}`;
-async function b64(blob){return new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(String(f.result).split(',')[1]);f.onerror=no;f.readAsDataURL(blob)})}
-// Streams search results: calls onCar for each car as it arrives (falls back to a normal reply).
-async function askStream(arg,onCar){
- if(IN_CLAUDE||!BASE){const r=await ask('search',arg);(r?.results||[]).forEach(onCar);return}
- const r=await fetch(BASE+'/',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({mode:'search',query:arg.q,exclude:arg.exclude||[],stream:true})});
- if(!r.ok)throw{code:r.status===429?'rate_limited':'upstream_error'};
- if(!(r.headers.get('content-type')||'').includes('ndjson')||!r.body){const j=await r.json();(j?.results||[]).forEach(onCar);return}
- const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
- for(;;){const {value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;
-  while((i=buf.indexOf('\n'))>=0){const ln=buf.slice(0,i).trim();buf=buf.slice(i+1);if(ln){try{onCar(JSON.parse(ln))}catch(_){}}}}
- if(buf.trim()){try{onCar(JSON.parse(buf))}catch(_){}}
-}
-async function ask(kind,arg){
- if(IN_CLAUDE){if(!sample||(kind==='scan'&&!canImg))throw{code:'no_ai'};return kind==='scan'?sample.json(SCAN(arg.hint),{images:[arg.blob]}):kind==='car'?sample.json(CAR(arg.car)):sample.json(SEARCH(arg.q,arg.exclude||[]))}
- if(!BASE)throw{code:'no_worker'};
- const body=kind==='scan'?{mode:'scan',image:await b64(arg.blob),hint:arg.hint||''}:kind==='car'?{mode:'car',car:arg.car}:{mode:'search',query:arg.q,exclude:arg.exclude||[]};
- const r=await fetch(BASE+'/',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
- if(!r.ok)throw{code:r.status===429?'rate_limited':'upstream_error'};
- return r.json();
-}
-function errCopy(c){return({no_ai:'Scanning isn’t available here. Open Cardex in the Claude app.',no_worker:'Scanning isn’t set up yet. Add the Worker URL to config.js.',
- not_granted:'Cardex needs permission to use Claude. Allow it when asked, then try again.',rate_limited:'Cardex is busy right now. Try again in a bit.',
- image_rejected:'That photo couldn’t be read. Try again.',invalid_json:'That came back garbled. Try again.'})[c]||'Something went wrong. Check your connection and try again.'}
-
-/* ---------- storage: this device (IndexedDB), synced to your Cardex account when logged in ---------- */
-let idb=null;
-const BASE=(CFG.workerUrl||'').replace(/\/+$/,'');
-const ls={get:k=>{try{return localStorage.getItem(k)}catch(_){return null}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(_){}}};
-let tok=ls.get('cardex_token'),uname=ls.get('cardex_user'),syncing=false,syncErr='';
-const delQ=()=>{try{return JSON.parse(ls.get('cardex_del')||'[]')}catch(_){return[]}};
-const setDelQ=a=>ls.set('cardex_del',a.length?JSON.stringify(a):null);
-function openIdb(){return new Promise((ok,no)=>{const r=indexedDB.open('cardex',1);r.onupgradeneeded=()=>r.result.createObjectStore('cars',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
-function tx(mode,fn){return new Promise((ok,no)=>{const t=idb.transaction('cars',mode),q=fn(t.objectStore('cars'));t.oncomplete=()=>ok(q&&q.result);t.onerror=()=>no(t.error)})}
-async function api(path,opt={}){
- const r=await fetch(BASE+path,{...opt,headers:{'content-type':'application/json',...(tok?{authorization:'Bearer '+tok}:{}),...(opt.headers||{})}});
- const j=await r.json().catch(()=>({}));
- if(r.status===401&&tok&&path!=='/login'){tok=null;ls.set('cardex_token',null);syncErr='Your login expired. Log in again to keep syncing.';status()}
- if(!r.ok)throw{status:r.status,error:j.error||'Something went wrong'};return j}
-const clean=c=>{const{_dirty,...x}=c;return x};
-async function save(c){if(tok)c._dirty=1;if(idb)await tx('readwrite',s=>s.put(c));cars=cars.filter(x=>x.id!==c.id).concat(c);renderCol();sync()}
-async function removeIds(ids){if(idb)for(const id of ids)await tx('readwrite',s=>s.delete(id));cars=cars.filter(c=>!ids.includes(c.id));
- if(tok)setDelQ([...new Set(delQ().concat(ids))]);renderCol();sync()}
-async function sync(){
- if(!tok||!BASE||syncing)return;syncing=true;syncErr='';status();
- try{
-  let q=delQ();for(const id of q){await api('/cars/'+id,{method:'DELETE'});q=q.filter(x=>x!==id);setDelQ(q)}
-  for(const c of cars.filter(c=>c._dirty)){await api('/cars/'+c.id,{method:'PUT',body:JSON.stringify(clean(c))});delete c._dirty;if(idb)await tx('readwrite',s=>s.put(c))}
-  const {cars:cloud=[]}=await api('/cars');const gone=new Set(delQ()),have=new Set(cloud.map(c=>c.id));
-  const merged=cloud.filter(c=>c&&c.id&&!gone.has(c.id)).concat(cars.filter(c=>c._dirty&&!have.has(c.id)));
-  if(idb)await tx('readwrite',s=>{s.clear();merged.forEach(c=>s.put(c))});cars=merged;renderCol();
- }catch(e){if(tok)syncErr='Couldn’t reach your account. Your cars are safe on this phone and will sync later.'}
- finally{syncing=false;status()}}
-function status(){
- $('acctBtn').classList.toggle('hide',IN_CLAUDE||!BASE);$('acctName').textContent=tok?uname:'';
- $('banner').textContent=syncErr||(tok?(syncing?'Syncing…':`Saved to your account, ${uname}.`):(IN_CLAUDE||!BASE)?'Saved on this device only.':'Saved on this phone only. Tap the profile button to make an account and back it up.');
- $('aSync').textContent=syncErr||(syncing?'Syncing…':`${cars.length} car${cars.length===1?'':'s'} saved to your account. Log in on any phone to see them.`)}
-async function initStore(){try{idb=await openIdb();cars=(await tx('readonly',s=>s.getAll()))||[];navigator.storage?.persist?.().catch(()=>{})}
- catch(_){idb=null;syncErr='This browser can’t save cars, so they reset when you close it.'}renderCol();status();sync();
- addEventListener('online',sync);document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})}
-
-/* ---------- account (username + password, no email) ---------- */
-let signup=true,nameCheck=null;
-// Same username rules as the server, for instant feedback while typing.
-if(!IN_CLAUDE)import('./worker/names.js').then(m=>nameCheck=m.checkUsername).catch(()=>{});
-$('aUser').addEventListener('input',()=>{const v=$('aUser').value;const low=v.toLowerCase().replace(/[^a-z0-9_]/g,'');if(low!==v)$('aUser').value=low;
- if(!signup||!nameCheck||low.length<3){$('aErr').classList.add('hide');return}const bad=nameCheck(low);bad?aErr(bad):$('aErr').classList.add('hide')});
-function seg(up){signup=up;$('segUp').setAttribute('aria-selected',up);$('segIn').setAttribute('aria-selected',!up);$('aGo').textContent=up?'Create account':'Log in';
- $('aPass').autocomplete=up?'new-password':'current-password';$('aWarn').classList.toggle('hide',!up);$('aErr').classList.add('hide')}
-$('segUp').onclick=()=>seg(true);$('segIn').onclick=()=>seg(false);
-$('acctBtn').onclick=()=>{$('acctOut').classList.toggle('hide',!!tok);$('acctIn').classList.toggle('hide',!tok);$('aHello').textContent='Hi, '+uname;status();$('acctDlg').showModal()};
-$('aClose').onclick=()=>$('acctDlg').close();
-$('acctDlg').addEventListener('click',e=>{if(e.target===$('acctDlg'))$('acctDlg').close()});
-$('acctForm').addEventListener('submit',async e=>{e.preventDefault();const b=$('aGo'),u=$('aUser').value.trim().toLowerCase(),pw=$('aPass').value;
- if(!/^[a-z0-9_]{3,20}$/.test(u))return aErr('Use 3–20 lowercase letters, numbers or _');
- if(signup&&nameCheck){const bad=nameCheck(u);if(bad)return aErr(bad)}if(pw.length<6)return aErr('Passwords need at least 6 characters');
- b.disabled=true;try{const r=await api(signup?'/signup':'/login',{method:'POST',body:JSON.stringify({username:u,password:pw})});
-  tok=r.token;uname=r.username;ls.set('cardex_token',tok);ls.set('cardex_user',uname);syncErr='';
-  const local=cars.length;for(const c of cars){c._dirty=1;if(idb)await tx('readwrite',s=>s.put(c))}
-  $('aPass').value='';$('acctDlg').close();toast(signup?`Welcome, ${uname}!`:`Logged in as ${uname}`);await sync();
-  if(local)toast(`${local} car${local>1?'s':''} from this phone added to your account`)}
- catch(err){aErr(err&&err.error?err.error:'Couldn’t reach the server. Try again.')}finally{b.disabled=false}});
-function aErr(t){$('aErr').textContent=t;$('aErr').classList.remove('hide')}
-$('aOut').onclick=async()=>{const b=$('aOut');if(!b.dataset.arm&&(cars.some(c=>c._dirty)||delQ().length)){b.dataset.arm=1;b.textContent='Unsynced cars will be lost. Log out?';return}
- delete b.dataset.arm;b.textContent='Log out';api('/logout',{method:'POST'}).catch(()=>{});tok=null;uname=null;['cardex_token','cardex_user','cardex_del'].forEach(k=>ls.set(k,null));
- if(idb)await tx('readwrite',s=>s.clear());cars=[];renderCol();status();$('acctDlg').close();toast('Logged out. This phone’s copy was cleared.')};
-
-/* ---------- tabs ---------- */
-let tab='cam';
-const scrollPos={};let camOffT=0;
-function go(t){if(t===tab){scrollTo({top:0,behavior:'smooth'});return}scrollPos[tab]=scrollY;tab=t;['cam','col','map','search'].forEach(k=>$('v-'+k).classList.toggle('hide',k!==t));
- document.querySelectorAll('nav.tabs button').forEach(b=>b.dataset.tab===t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
- if(t!=='col'&&selecting)setSelect(false);
- clearTimeout(camOffT);if(t==='cam'){if(stream){video.play().catch(()=>{});liveLoop()}else autoCam()}else{clearTimeout(liveT);$('live').classList.add('hide');camOffT=setTimeout(stopCam,30000)}
- if(t==='map')requestAnimationFrame(showMap);scrollTo(0,scrollPos[t]||0)}
-document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>go(b.dataset.tab));
-
-/* ---------- on-phone car check (free, no API): TensorFlow.js + COCO-SSD ---------- */
-// Runs in the browser. Shots with no car in them are rejected here and never sent to the AI.
-let det=null,detP=null,liveT=0;
-const VEH=new Set(['car','truck','bus']);
-function loadScript(src){return new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=no;document.head.appendChild(e)})}
-function loadDet(){
- if(IN_CLAUDE)return Promise.resolve(null);
- return detP||(detP=(async()=>{
-  await loadScript('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js');
-  await loadScript('https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js');
-  det=await W.cocoSsd.load({base:'lite_mobilenet_v2'});return det})().catch(()=>null))}
-// true = car found, false = definitely no car, null = check unavailable (let the AI decide)
-async function carIn(src,w,h){
- if(!det)return null;
- try{const p=(await det.detect(src,6,.35)).filter(x=>VEH.has(x.class));
-  return p.some(x=>x.bbox[2]*x.bbox[3]>=.03*w*h)}catch(_){return null}}
-async function liveLoop(){
- clearTimeout(liveT);const L=$('live');
- if(!stream||tab!=='cam'){L.classList.add('hide');return}
- if(det&&!busy&&video.videoWidth){const ok=await carIn(video,video.videoWidth,video.videoHeight);
-  if(ok!==null){L.textContent=ok?'Car in view':'Looking for a car…';L.classList.toggle('ok',ok);L.classList.remove('hide')}}
- liveT=setTimeout(liveLoop,900)}
-
-/* ---------- phones only: catching works in the phone app, not on computers ---------- */
-const isPhone=(()=>{const ua=navigator.userAgent;
- if(navigator.userAgentData&&typeof navigator.userAgentData.mobile==='boolean'&&navigator.userAgentData.mobile)return true;
- if(/Android|iPhone|iPod|Mobile|Windows Phone/i.test(ua))return true;
- if(/iPad/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))return true; // iPads count as phones here
- return false})();
-if(!isPhone){
- $('camUi').classList.add('hide');$('pcOnly').classList.remove('hide');$('locTog')?.classList.add('hide');
- const url=location.href.split('#')[0];$('pcLink').textContent=url.replace(/^https?:\/\//,'').replace(/index\.html$/,'');
- document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
- loadScript('https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js').then(()=>{const q=W.qrcode(0,'M');q.addData(url);q.make();$('pcQr').innerHTML=q.createSvgTag({cellSize:6,margin:0,scalable:true})}).catch(()=>$('pcQr').classList.add('hide'));
-}
-
-/* ---------- camera ---------- */
-const video=$('video');
-async function startCam(){
- if(!isPhone)return false;
- if(stream)return true;if(noLive||!navigator.mediaDevices?.getUserMedia){noLive=true;return false}
- try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1440}},audio:false});
-  video.srcObject=stream;await video.play();video.classList.remove('hide');$('idle').classList.add('hide');(W.requestIdleCallback||(f=>setTimeout(f,600)))(()=>loadDet().then(liveLoop));return true}
- catch(_){stream=null;noLive=true;
-  if(IN_CLAUDE){$('startCam').classList.add('hide');$('idleTxt').textContent='Tap the shutter to take a photo of a real car'}
-  else{$('idleTxt').textContent='Cardex needs your camera. Allow camera access in your browser settings, then try again.';$('startCam').textContent='Try again'}
-  return false}}
-function stopCam(){clearTimeout(liveT);$('live').classList.add('hide');if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;video.classList.add('hide');if($('shot').classList.contains('hide'))$('idle').classList.remove('hide')}}
-async function autoCam(){if(!isPhone)return;try{const p=await navigator.permissions?.query({name:'camera'});if(p&&p.state==='granted')startCam()}catch(_){}}
-$('startCam').onclick=()=>{noLive=false;startCam()};
-function canvasFrom(src,w,h,max){const s=Math.min(1,max/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*s);c.height=Math.round(h*s);c.getContext('2d').drawImage(src,0,0,c.width,c.height);return c}
-async function useFrame(src,w,h){
- locP=getLoc();
- const big=canvasFrom(src,w,h,1024);lastBlob=await new Promise(r=>big.toBlob(r,'image/jpeg',.86));
- lastThumb=canvasFrom(src,w,h,800).toDataURL('image/jpeg',.68);
- $('shot').src=big.toDataURL('image/jpeg',.8);$('shot').classList.remove('hide');$('idle').classList.add('hide');$('live').classList.add('hide');
- if(!IN_CLAUDE){busy=true;$('vf').classList.add('busy');await loadDet();const ok=await carIn(big,big.width,big.height);busy=false;$('vf').classList.remove('busy');
-  if(ok===false){clearShot();showMsg('No car spotted','Get the whole car in the frame and try again.');liveLoop();return}}
- scan('')}
-$('shutter').onclick=async()=>{
- if(!isPhone)return;
- if(busy)return;$('msg').classList.add('hide');
- if(stream&&video.videoWidth){useFrame(video,video.videoWidth,video.videoHeight);return}
- if(!noLive&&await startCam())return;
- // Photos are only ever taken inside Cardex, so nothing is saved to the camera roll.
- // (The Claude preview can't use the live camera, so it falls back to the phone's camera there.)
- if(IN_CLAUDE)$('camIn').click();else showMsg('Camera is off','Allow camera access for Cardex in your browser settings, then tap Try again.')};
-$('camIn').addEventListener('click',()=>loadDet());
-$('camIn').addEventListener('change',async e=>{
- const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
- // Anti-cheat: only photos taken just now (not old pictures from the gallery).
- if(f.lastModified&&Date.now()-f.lastModified>5*60e3){showMsg('Take a fresh photo','Only photos you take right now count, not ones from your gallery.');return}
- const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{useFrame(im,im.naturalWidth,im.naturalHeight);URL.revokeObjectURL(u)};im.onerror=()=>showMsg('Couldn’t read that photo','Try again.');im.src=u});
-function showMsg(t,d){const m=$('msg');m.innerHTML='<b></b><span></span>';m.querySelector('b').textContent=t;m.querySelector('span').textContent=d;m.classList.remove('hide')}
-function clearShot(){$('shot').classList.add('hide');$('vf').classList.remove('busy');if(!stream)$('idle').classList.remove('hide');pending=null;lastBlob=null}
-async function scan(hint){
- if(!lastBlob)return;busy=true;$('shutter').disabled=true;$('vf').classList.add('busy');$('msg').classList.add('hide');
- try{
-  const r=await ask('scan',{blob:lastBlob,hint});
-  if(!r||typeof r!=='object')throw{code:'invalid_json'};
-  if(r.is_car===false){if($('sheet').open)$('sheet').close();clearShot();
-   const T={toy:'That looks like a toy',screen:'That’s a photo of a screen',print:'That’s a printed picture',render:'That’s not a real photo',illustration:'That’s a drawing, not a real car',drawing:'That’s a drawing, not a real car',none:'No car spotted'};
-   showMsg(T[r.kind]||'No car spotted',str(r.reason,160)||'Point at a real, full-size car.');return}
-  pending=norm(r);await photos([pending]);openSheet(pending,'scan');
- }catch(e){clearShot();showMsg('Scan failed',errCopy(e&&e.code))}
- finally{busy=false;$('shutter').disabled=false;$('vf').classList.remove('busy');liveLoop()}}
-
-/* ---------- detail sheet ---------- */
-function specRows(c){return[['Body',c.body],['Engine',c.engine],['Power',c.hp?c.hp+' hp':''],['Drivetrain',c.drivetrain],['Top speed',c.topSpeed?c.topSpeed+' mph':''],['0–60 mph',c.zeroTo60?c.zeroTo60+' s':''],['Made in',c.origin]]
- .filter(r=>r[1]).map(r=>`<dt>${esc(r[0])}</dt><dd style="text-transform:${r[0]==='Body'?'capitalize':'none'}">${esc(r[1])}</dd>`).join('')}
-function tierNote(r){return{common:'Common: worth under $20k',uncommon:'Uncommon: worth $20k–$50k',rare:'Rare: worth $50k–$150k',epic:'Epic: worth $150k–$1M',legendary:'Legendary: worth $1M–$5M',mythic:'Mythic: worth $5M–$10M',divine:'Divine: worth $10M or more'}[r]}
-function owns(c){const k=nameOf(c).toLowerCase();return cars.some(x=>nameOf(x).toLowerCase()===k)}
-const fullCache=new Map();
-async function loadFull(c){
- if(c.engine||c.hp||c.fact)return;const k=carId(c);
- let f=fullCache.get(k);if(!f){f=ask('car',{car:{make:c.make,model:c.model,year:c.year,trim:c.trim}}).then(r=>r&&typeof r==='object'?r:null).catch(()=>null);fullCache.set(k,f)}
- const r=await f;if(!r){fullCache.delete(k);$('hNote').textContent=sheetCar===c?'Couldn’t load full specs. Try again later.':$('hNote').textContent;return}
- const n=norm({...r,make:c.make,model:c.model,year:c.year||r.year,paint:c.paint,value:c.value||r.value,msrpNew:c.msrpNew||r.msrpNew});
- ['trim','engine','hp','drivetrain','topSpeed','zeroTo60','origin','fact','color','body','paint'].forEach(x=>{if((!c[x]||(c.db&&(x==='paint'||x==='body')))&&n[x])c[x]=n[x]});
- if(!c.value&&n.value){c.value=n.value;c.rarity=tierOf(n.value)}if(!c.msrpNew&&n.msrpNew)c.msrpNew=n.msrpNew;
- if(c.db){const i=results.indexOf(c),el=document.querySelector(`#sGrid .card[data-i="${i}"]`);if(el)el.outerHTML=card(c,i,false,false)}
- if(sheetCar===c&&$('sheet').open){const r2=rarOf(c);$('hRare').textContent=r2;$('hRare').style.background=r2==='divine'?'':`var(--${r2}-bg)`;$('hRare').style.color=`var(--${r2}-ink)`;
-  $('hVal').textContent=money(c.value);$('hMsrp').textContent=money(c.msrpNew);$('hTier').textContent=tierNote(r2);$('hHero').style.setProperty('--rbc',`var(--${r2})`)}
- if(sheetCar===c&&$('sheet').open){$('hSpec').innerHTML=specRows(c);$('hFact').textContent=c.fact||'';$('hFact').classList.toggle('hide',!c.fact);if(!c.db)$('hYear').textContent=[c.year,c.trim].filter(Boolean).join(' · ');if($('hNote').textContent==='Loading specs…')$('hNote').textContent=owns(c)?'✓ Already in your collection':''}}
-function openSheet(c,mode){
- sheetCar=c;const shot=mode==='col'&&okData(c.photo);
- const when=c.ts?new Date(c.ts).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}):'';
- $('hHero').outerHTML=shot?`<button class="myshot" id="hHero" aria-label="View your photo full screen"><img src="${c.photo}" alt="Your photo of this car"><span class="tag">Your catch${when?' · '+esc(when):''}</span><span class="exp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></span></button>`
-  :cover(c,true).replace('class="cv"','class="cv" id="hHero"');
- if(shot)$('hHero').onclick=()=>{$('vImg').src=c.photo;$('vCap').textContent=nameOf(c)+(when?' · caught '+when:'')+(c.loc?' · pinned on your map':'');$('viewer').showModal()};
- $('hName').textContent=nameOf(c);$('hYear').textContent=c.db&&c.yearFrom?`Made ${c.yearFrom}–${c.yearTo>=new Date().getFullYear()?'today':c.yearTo}`:[c.year,c.trim].filter(Boolean).join(' · ');
- const r=rarOf(c);$('hHero').style.setProperty('--rbc',`var(--${r})`);$('hHero').classList.toggle('holo-b',r==='divine');$('hRare').classList.toggle('holo-f',r==='divine');$('hTier').textContent=tierNote(r);$('hRare').textContent=r;$('hRare').style.background=r==='divine'?'':`var(--${r}-bg)`;$('hRare').style.color=`var(--${r}-ink)`;
- $('hVal').textContent=money(c.value);$('hMsrp').textContent=money(c.msrpNew);$('hSpec').innerHTML=specRows(c);
- $('hFact').textContent=c.fact||'';$('hFact').classList.toggle('hide',!c.fact);
- const mine=false;$('hMine').classList.toggle('hide',true);
- if(mine){$('hMineImg').src=c.photo;$('hMineTxt').textContent='Your catch'+(c.ts?', '+new Date(c.ts).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}):'')+(c.loc?' · pinned on your map':'')}
- $('hNote').textContent=mode==='scan'&&c.confidence?`Match confidence: ${c.confidence}`:mode==='search'&&owns(c)?'✓ Already in your collection':'';
- $('fix').classList.toggle('hide',mode!=='scan');$('fixIn').value='';
- const A=$('hActs');
- if(mode==='scan')A.innerHTML='<button class="btn g" data-a="discard">Discard</button><button class="btn y" data-a="add">Add to collection</button>';
- else if(mode==='col')A.innerHTML='<button class="btn r" data-a="del">Delete</button><button class="btn g" data-a="versions">All versions</button><button class="btn y" data-a="close">Close</button>';
- else A.innerHTML='<button class="btn g" data-a="versions">See all versions</button><button class="btn y" data-a="close">Close</button>';
- A.dataset.mode=mode;if(!$('sheet').open)$('sheet').showModal();$('sheet').scrollTop=0;
- if(mode==='search'&&!(c.engine||c.hp||c.fact)){$('hSpec').innerHTML='<dt>Specs</dt><dd><span class="sload" style="display:inline-flex;margin:0"><i></i></span></dd>';$('hNote').textContent='Loading specs…';loadFull(c)}}
-$('hActs').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
- if(a==='close')$('sheet').close();
- if(a==='versions'&&sheetCar){const c=sheetCar;$('sheet').close();go('search');if(sMode!=='cars')sSeg('cars');
-  if(!$('prof').classList.contains('hide'))$('profBack').click();
-  $('sq').value=`${c.make} ${baseModel(c)||c.model} every version`.trim();runSearch()}
- if(a==='discard'){$('sheet').close();clearShot()}
- if(a==='add'&&pending){b.disabled=true;const loc=locP?await locP:null;const c={...pending,id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),photo:lastThumb,ts:Date.now(),...(loc?{loc}:{})};
-  try{await save(c);$('sheet').close();clearShot();toast(`Caught! ${nameOf(c)} added`)}catch(_){toast('Couldn’t save. Try again.');b.disabled=false}}
- if(a==='del'){if(!b.dataset.arm){b.dataset.arm=1;b.textContent='Tap to confirm';return}
-  try{await removeIds([sheetCar.id]);$('sheet').close();toast('Deleted')}catch(_){toast('Couldn’t delete. Try again.')}}});
-let keepShot=false;
-$('sheet').addEventListener('close',()=>{if(!keepShot&&$('hActs').dataset.mode==='scan'&&pending&&!busy)clearShot();keepShot=false});
-$('sheet').addEventListener('click',e=>{if(e.target===$('sheet'))$('sheet').close()});
-$('vClose').onclick=()=>$('viewer').close();
-$('viewer').addEventListener('click',e=>{if(e.target===$('viewer'))$('viewer').close()});
-$('fix').addEventListener('submit',e=>{e.preventDefault();const h=$('fixIn').value.trim();if(h){keepShot=true;$('sheet').close();scan(h)}});
-
-/* ---------- collection: paged grid, multi-select delete ---------- */
-const SORTS={new:(a,b)=>(b.ts||0)-(a.ts||0),value:(a,b)=>(b.value||0)-(a.value||0),rarity:(a,b)=>RANK[rarOf(b)]-RANK[rarOf(a)]||(b.value||0)-(a.value||0),
- year:(a,b)=>(parseInt(b.year)||0)-(parseInt(a.year)||0),name:(a,b)=>nameOf(a).localeCompare(nameOf(b))};
-function card(c,i,selMode,eager){const r=rarOf(c),unk=c.db&&!c.value;return`<button class="card${selMode&&sel.has(c.id)?' on':''}${r==='divine'?' holo-b':''}" data-i="${i}" style="--rbc:${unk?'var(--line)':`var(--${r})`}">${selMode?'<span class="tick">✓</span>':''}${cover(c,false,eager)}
- <div class="bd"><h4>${esc(nameOf(c))}</h4><div class="mt"><span><i class="dot${r==='divine'?' holo-f':''}"${r==='divine'?'':` style="background:${unk?'var(--line)':`var(--${r}-bg)`}"`}></i>${esc(c.yearFrom&&c.yearTo&&c.yearFrom!==c.yearTo?`${c.yearFrom}–${c.yearTo>=new Date().getFullYear()?'now':c.yearTo}`:c.year)}</span><b>${unk?'':esc(short(c.value))}</b></div></div></button>`}
-let view=[];
-function renderCol(){
- if(typeof drawPins==='function'&&tab==='map')drawPins();
- const q=$('q').value.trim().toLowerCase();
- view=cars.filter(c=>!q||`${nameOf(c)} ${c.year} ${c.trim} ${c.color}`.toLowerCase().includes(q)).sort(SORTS[$('sort').value]);
- const pages=Math.max(1,Math.ceil(view.length/PAGE));page=Math.min(page,pages-1);
- const slice=view.slice(page*PAGE,page*PAGE+PAGE);
- $('grid').innerHTML=slice.map((c,i)=>card(c,page*PAGE+i,selecting,i<4)).join('');
- $('empty').classList.toggle('hide',view.length>0);$('empty').textContent=cars.length?'No cars match that filter.':'No cars yet. Head to the camera and catch your first one.';
- $('pager').classList.toggle('hide',pages<2);$('pg').textContent=`Page ${page+1} of ${pages}`;$('prev').disabled=page===0;$('next').disabled=page>=pages-1;
- $('sCount').textContent=cars.length;$('camCount').textContent=cars.length?cars.length+' caught':'';
- $('sValue').textContent=short(cars.reduce((t,c)=>t+(c.value||0),0));
- const top=[...cars].sort(SORTS.rarity)[0];$('sRare').textContent=top?top.model||top.make:'–';
- sel.forEach(id=>{if(!cars.some(c=>c.id===id))sel.delete(id)});$('selN').textContent=sel.size+' selected';$('selDel').disabled=!sel.size;
- $('selBtn').classList.toggle('hide',!cars.length&&!selecting);
-}
-$('q').addEventListener('input',()=>{page=0;renderCol()});$('sort').addEventListener('change',()=>{page=0;renderCol()});
-$('prev').onclick=()=>{page--;renderCol();scrollTo(0,0)};$('next').onclick=()=>{page++;renderCol();scrollTo(0,0)};
-function setSelect(on){selecting=on;sel.clear();$('selBtn').textContent=on?'Done':'Select';$('selbar').classList.toggle('hide',!on);$('selDel').textContent='Delete';delete $('selDel').dataset.arm;renderCol()}
-$('selBtn').onclick=()=>setSelect(!selecting);
-$('grid').addEventListener('click',e=>{const b=e.target.closest('.card');if(!b)return;const c=view[+b.dataset.i];if(!c)return;
- if(selecting){sel.has(c.id)?sel.delete(c.id):sel.add(c.id);delete $('selDel').dataset.arm;$('selDel').textContent='Delete';renderCol();return}
- openSheet(c,'col')});
-$('selPage').onclick=()=>{const ids=view.slice(page*PAGE,page*PAGE+PAGE).map(c=>c.id);const all=ids.every(id=>sel.has(id));ids.forEach(id=>all?sel.delete(id):sel.add(id));renderCol()};
-$('selDel').onclick=async()=>{const b=$('selDel');if(!sel.size)return;if(!b.dataset.arm){b.dataset.arm=1;b.textContent=`Delete ${sel.size}?`;return}
- b.disabled=true;const n=sel.size;try{await removeIds([...sel]);toast(`Deleted ${n} car${n>1?'s':''}`)}catch(_){toast('Couldn’t delete them all. Try again.')}setSelect(false)};
-
-/* ---------- search ---------- */
-const SUGS=["Lambo","Ford Mustang","Porsche","Toyota","Tesla","Chevy","BMW M"];
-$('sugs').innerHTML=SUGS.map(s=>`<button type="button">${esc(s)}</button>`).join('');
-$('sugs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('sq').value=b.textContent;runSearch()});
-$('sform').addEventListener('submit',e=>{e.preventDefault();sMode==='players'?findPlayers():runSearch()});
-$('sSeg').classList.toggle('hide',IN_CLAUDE||!BASE);
-let sCtl=0;
-let dbMode=false,dbAll=[],dbShown=0;
-const DB_PAGE=24;
-const tidy=n=>/^[A-Z0-9 -]{4,}$/.test(n)&&/[A-Z]{4}/.test(n)?n.toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase()):n;
-async function dbSearch(q){
- if(IN_CLAUDE||!BASE)return null;
- try{const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);
-  const r=await fetch(BASE+'/db',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({query:q}),signal:c.signal}).then(r=>r.json()).finally(()=>clearTimeout(t));
-  if(!r||!r.matched||!Array.isArray(r.results)||!r.results.length)return null;
-  return r.results.map(m=>({make:String(m.make||''),model:tidy(String(m.model||'')),year:String(m.yearTo||''),yearFrom:+m.yearFrom||0,yearTo:+m.yearTo||0,
-   body:['suv','truck'].includes(m.body)?m.body:'sedan',paint:'#8a8f98',wiki:'',db:true,trim:''}))}catch(_){return null}}
-function showDb(list,me){
- dbMode=true;dbAll=list;results=[];dbShown=0;$('sGrid').innerHTML='';
- $('sBar').classList.remove('hide');setDbControls(true);moreDb(me)}
-async function moreDb(me){
- const add=dbAll.slice(dbShown,dbShown+DB_PAGE);dbShown+=add.length;add.forEach(c=>results.push(c));
- renderSearch(false);await photos(add);if(me===sCtl)renderSearch(false)}
-function setDbControls(on){
- // The database has no prices or body styles for every car, so those filters hide here.
- $('sPrice').classList.toggle('hide',on);$('sBody').classList.toggle('hide',on);
- [...$('sSort').options].forEach(o=>{if(/price|rare/i.test(o.value))o.hidden=on})}
-async function runSearch(){
- const q=$('sq').value.trim();if(!q)return;$('sq').blur();const me=++sCtl;
- $('sErr').classList.add('hide');$('sGrid').innerHTML='<p class="sload" id="sLoad" style="grid-column:1/-1"><i></i><span>Looking up cars…</span></p>'+Array(6).fill('<div class="sk"></div>').join('');
- const steps=['Looking up cars…','Finding the closest matches…','Checking specs and prices…','Almost there…'];let si=0;clearInterval(runSearch.t);
- runSearch.t=setInterval(()=>{const el=$('sLoad');if(!el||me!==sCtl){clearInterval(runSearch.t);return}si=Math.min(si+1,steps.length-1);el.querySelector('span').textContent=steps[si]},3500);
- results=[];lastQ=q;dbMode=false;dbAll=[];$('sBar').classList.add('hide');$('sShown').classList.add('hide');
- ['sEra','sBody','sPrice'].forEach(id=>$(id).value='');$('sSort').value='best';
- // Brands and models come from the free government database (no AI, no limit). Anything else falls back to AI.
- const db=await dbSearch(q);if(me!==sCtl)return;
- if(db){clearInterval(runSearch.t);showDb(db,me);return}
- setDbControls(false);
- const seen=new Set(),feed=streamFeed(me);
- try{
-  await askStream({q},raw=>{if(me!==sCtl)return;const c=norm(raw);if(!(c.make||c.model))return;const k=carId(c);if(seen.has(k))return;seen.add(k);feed.push(c)});
-  if(me!==sCtl)return;clearInterval(runSearch.t);await feed.done();
-  if(!results.length){$('sGrid').innerHTML='<div class="empty" style="grid-column:1/-1">No cars found. Try different words.</div>';return}
-  finishResults();
- }catch(e){if(me!==sCtl)return;clearInterval(runSearch.t);if(results.length){drawResults();return}$('sGrid').innerHTML='';$('sErr').textContent=errCopy(e&&e.code);$('sErr').classList.remove('hide')}}
-// Sort and filter search results (runs on the cars already found; no new AI call).
-const sView=()=>({sort:$('sSort').value,era:$('sEra').value,body:$('sBody').value,price:$('sPrice').value});
-const viewActive=()=>{const v=sView();return v.sort!=='best'||v.era||v.body||v.price};
-function viewList(){const v=sView();let list=results.map((c,i)=>({c,i}));
- if(v.era!==''){const d=+v.era,lo=d===0?0:d,hi=d===0?1959:d+9;list=list.filter(({c})=>{const a=c.yearFrom||parseInt(c.year)||0,b=c.yearTo||parseInt(c.year)||0;return a&&b>=lo&&a<=hi})}
- if(v.body)list=list.filter(({c})=>c.body===v.body);
- if(v.price){const [lo,hi]=v.price.split('-').map(Number);list=list.filter(({c})=>(c.value||0)>=lo&&(c.value||0)<hi)}
- const y=c=>c.yearTo||parseInt(c.year)||0,val=c=>c.value||0;
- const S={priceDesc:(a,b)=>val(b.c)-val(a.c),priceAsc:(a,b)=>val(a.c)-val(b.c),new:(a,b)=>y(b.c)-y(a.c),old:(a,b)=>y(a.c)-y(b.c),
-  rare:(a,b)=>RANK[rarOf(b.c)]-RANK[rarOf(a.c)]||val(b.c)-val(a.c),az:(a,b)=>nameOf(a.c).localeCompare(nameOf(b.c))}[v.sort];
- if(S)list.sort(S);return list}
-function renderSearch(loading){
- const g=$('sGrid'),list=viewList();
- ['sSort','sEra','sBody','sPrice'].forEach(id=>$(id).classList.toggle('on',id==='sSort'?$(id).value!=='best':!!$(id).value));
- $('sShown').textContent=viewActive()?`Showing ${list.length} of ${results.length} cars`:'';$('sShown').classList.toggle('hide',!viewActive());
- g.innerHTML=list.map(({c,i},n)=>card(c,i,false,n<4)).join('')+(loading?Array(4).fill('<div class="sk"></div>').join(''):'')+
-  (!list.length&&!loading?'<div class="empty" style="grid-column:1/-1">No cars match these filters.</div>':'');
- if(!loading)finishResults()}
-['sSort','sEra','sBody','sPrice'].forEach(id=>$(id).addEventListener('change',()=>renderSearch(!!document.querySelector('#sGrid .sk'))));
-// Shows streamed cars in groups (no flicker): new cards are appended, existing ones are left alone,
-// and each group's photos are filled in place once found.
-function streamFeed(me,startEmpty=true){
- let pending=[],timer=0,first=true;
- const grid=$('sGrid');
- const ensureSk=()=>{if(!grid.querySelector('.sk'))grid.insertAdjacentHTML('beforeend',Array(4).fill('<div class="sk"></div>').join(''))};
- const flush=async()=>{clearTimeout(timer);timer=0;if(me!==sCtl||!pending.length)return;const batch=pending;pending=[];
-  if(first&&startEmpty){clearInterval(runSearch.t);grid.innerHTML='';$('sBar').classList.remove('hide')}first=false;
-  grid.querySelector('#sMore')?.remove();
-  if(viewActive()){batch.forEach(c=>results.push(c));renderSearch(true);await photos(batch);if(me===sCtl)renderSearch(true);return}
-  const html=batch.map(c=>{results.push(c);return card(c,results.length-1,false,results.length<=4)}).join('');
-  const sk=grid.querySelector('.sk');sk?sk.insertAdjacentHTML('beforebegin',html):grid.insertAdjacentHTML('beforeend',html);ensureSk();
-  await photos(batch);if(me!==sCtl)return;
-  batch.forEach(c=>{if(!c.img)return;const i=results.indexOf(c),el=grid.querySelector(`.card[data-i="${i}"] .cv`);if(el)el.outerHTML=cover(c,false,i<4)})};
- return{push(c){pending.push(c);const need=first&&startEmpty?2:4;if(pending.length>=need)flush();else if(!timer)timer=setTimeout(flush,first?450:700)},
-  async done(){await flush()}}}
-function finishResults(){const g=$('sGrid');if(viewActive()&&g.querySelector('.sk')){renderSearch(false);return}g.querySelectorAll('.sk').forEach(x=>x.remove());g.querySelector('#sMore')?.remove();
- if(dbMode){if(dbShown<dbAll.length)g.insertAdjacentHTML('beforeend',`<button class="btn g more" id="sMore" style="grid-column:1/-1">Show more (${dbAll.length-dbShown} more)</button>`);
-  if(!g.querySelector('.dbsrc'))g.insertAdjacentHTML('beforeend','<p class="note dbsrc" style="grid-column:1/-1;margin:4px 0 0">Models from the US government vehicle database (NHTSA), 1981 to today. Tap a car for specs and price.</p>');return}
- if(results.length>=8)g.insertAdjacentHTML('beforeend',`<button class="btn g more" id="sMore" style="grid-column:1/-1">Show more</button>`)}
-function drawResults(loading){renderSearch(loading)}
-let lastQ='';
-const carId=c=>`${c.year} ${c.make} ${c.model}`.toLowerCase().replace(/\s+/g,' ').trim();
-function dedupe(list){const seen=new Set();return list.filter(c=>{const k=carId(c);if(seen.has(k))return false;seen.add(k);return true})}
-async function showMore(){
- const b=$('sMore');if(!b||b.disabled)return;b.disabled=true;b.textContent='Loading more…';const me=sCtl;
- try{const have=new Set(results.map(carId));let added=0;const before=results.length;const feed=streamFeed(me,false);
-  b.remove();$('sGrid').insertAdjacentHTML('beforeend',Array(4).fill('<div class="sk"></div>').join(''));
-  await askStream({q:lastQ,exclude:results.map(c=>[c.year,c.make,c.model].join(' '))},raw=>{if(me!==sCtl)return;const c=norm(raw);const k=carId(c);if(!(c.make||c.model)||have.has(k))return;have.add(k);added++;feed.push(c)});
-  if(me!==sCtl)return;await feed.done();finishResults();
-  if(!added){const m=$('sMore');if(m){m.disabled=true;m.textContent='That’s everything'}}
- }catch(e){finishResults();toast(errCopy(e&&e.code))}}
-$('sGrid').addEventListener('click',e=>{if(e.target.closest('#sMore')){if(dbMode){moreDb(sCtl);return}showMore();return}const b=e.target.closest('.card');if(!b)return;const c=results[+b.dataset.i];if(c)openSheet(c,'search')});
-
-/* ---------- players + profiles ---------- */
-let sMode='cars',prof=[];
-function sSeg(m){sMode=m;$('segCars').setAttribute('aria-selected',m==='cars');$('segPlayers').setAttribute('aria-selected',m==='players');
- $('sq').placeholder=m==='cars'?'Any car, even a rough idea':'Find a player by username';$('sugs').classList.toggle('hide',m!=='cars');
- $('sGrid').classList.toggle('hide',m!=='cars');$('uList').classList.toggle('hide',m!=='players');$('sErr').classList.add('hide');$('sq').value='';if(m==='players')$('uList').innerHTML=''}
-$('segCars').onclick=()=>sSeg('cars');$('segPlayers').onclick=()=>sSeg('players');
-let uT=0,uN=0;
-$('sq').addEventListener('input',()=>{if(sMode!=='players')return;clearTimeout(uT);uT=setTimeout(findPlayers,250)});
-async function findPlayers(){
- const q=$('sq').value.trim().toLowerCase().replace(/^@/,'');const me=++uN;
- if(!/^[a-z0-9_]{1,20}$/.test(q)){$('uList').innerHTML=q?'<p class="note">Usernames use letters, numbers and _.</p>':'';return}
- try{const {users=[]}=await api('/users?q='+encodeURIComponent(q));if(me!==uN)return;
-  $('uList').innerHTML=users.length?users.map(u=>`<button class="urow" data-u="${esc(u)}"><i>${esc(u[0])}</i>@${esc(u)}${u===uname?' <span class="note">(you)</span>':''}</button>`).join(''):'<p class="note">No players found.</p>'}
- catch(_){if(me===uN)$('uList').innerHTML='<p class="err">Couldn’t reach the server. Try again.</p>'}}
-$('uList').addEventListener('click',e=>{const b=e.target.closest('.urow');if(b)openProfile(b.dataset.u)});
-async function openProfile(u){
- $('sMain').classList.add('hide');$('sSeg').classList.add('hide');$('prof').classList.remove('hide');$('profName').textContent='@'+u;
- $('pGrid').innerHTML=Array(4).fill('<div class="sk"></div>').join('');$('pEmpty').classList.add('hide');['pCount','pValue','pRare'].forEach(k=>$(k).textContent='…');scrollTo(0,0);
- try{const r=await api('/u/'+encodeURIComponent(u));prof=(r.cars||[]).map(c=>({...norm(c),img:okImg(c.img)?c.img:'',imgL:okImg(c.imgL)?c.imgL:'',ts:c.ts})).sort(SORTS.rarity);
-  $('pGrid').innerHTML=prof.map((c,i)=>card(c,i,false,i<4)).join('');$('pEmpty').classList.toggle('hide',prof.length>0);
-  $('pCount').textContent=prof.length;$('pValue').textContent=short(prof.reduce((t,c)=>t+(c.value||0),0));$('pRare').textContent=prof[0]?prof[0].model||prof[0].make:'–'}
- catch(e){$('pGrid').innerHTML=`<p class="err">${esc(e&&e.status===404?'No player with that name.':'Couldn’t load this profile. Try again.')}</p>`}}
-$('profBack').onclick=()=>{$('prof').classList.add('hide');$('sMain').classList.remove('hide');$('sSeg').classList.remove('hide')};
-$('pGrid').addEventListener('click',e=>{const b=e.target.closest('.card');if(!b)return;const c=prof[+b.dataset.i];if(c)openSheet(c,'search')});
-
-/* ---------- catch locations + private map ---------- */
-let locOn=ls.get('cardex_loc')==='1',locP=null,map=null,mapLayer=null;
-const canMap=!IN_CLAUDE&&!!navigator.geolocation;
-function getLoc(){return new Promise(ok=>{if(!locOn)return ok(null);
- navigator.geolocation.getCurrentPosition(p=>ok({lat:+p.coords.latitude.toFixed(5),lng:+p.coords.longitude.toFixed(5)}),()=>ok(null),{enableHighAccuracy:true,timeout:10000,maximumAge:5000})})}
-$('locTog').classList.toggle('hide',!canMap);$('locOn').checked=locOn;
-$('locOn').addEventListener('change',()=>{
- if(!$('locOn').checked){locOn=false;ls.set('cardex_loc',null);$('locSub').textContent='Pins your catches on your private map';return}
- $('locSub').textContent='Asking for location…';
- navigator.geolocation.getCurrentPosition(()=>{locOn=true;ls.set('cardex_loc','1');$('locSub').textContent='On. Only you can see your map.'},
-  ()=>{locOn=false;$('locOn').checked=false;$('locSub').textContent='Location is blocked. Allow it in your browser settings.'},{timeout:15000})});
-if(locOn)$('locSub').textContent='On. Only you can see your map.';
-$('mapTab').classList.toggle('hide',!canMap);
-function loadCss(href){return new Promise(ok=>{const l=document.createElement('link');l.rel='stylesheet';l.href=href;l.onload=ok;l.onerror=ok;document.head.appendChild(l)})}
-let leafP=null;
-function loadLeaflet(){return leafP||(leafP=(async()=>{await Promise.all([loadCss('https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'),loadScript('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js')]);
- await loadScript('https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js').catch(()=>{})})())}
-async function showMap(){
- try{await loadLeaflet()}catch(_){$('mapNote').textContent='The map couldn’t load. Check your connection.';return}
- const L=W.L,dark=true;
- if(!map){map=L.map('map',{zoomControl:false,attributionControl:true}).setView([39.5,-98.35],3);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,className:dark?'tiles-dark':'tiles-light',
-   attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
-  L.control.zoom({position:'bottomright'}).addTo(map);
-  const Ctl=L.Control.extend({options:{position:'topright'},onAdd(){const d=L.DomUtil.create('div','ctl leaflet-bar');
-   d.innerHTML='<button type="button" id="mFit" aria-label="Show all catches"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><button type="button" id="mMe" aria-label="Show my location"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>';
-   L.DomEvent.disableClickPropagation(d);return d}});
-  new Ctl().addTo(map);
-  $('mFit').onclick=()=>fitPins(true);
-  let meMarker=null;
-  $('mMe').onclick=()=>navigator.geolocation.getCurrentPosition(p=>{const ll=[p.coords.latitude,p.coords.longitude];
-   if(meMarker)meMarker.setLatLng(ll);else meMarker=L.marker(ll,{icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[18,18]}),interactive:false,zIndexOffset:-100}).addTo(map);
-   map.flyTo(ll,15,{duration:.8})},()=>toast('Location is blocked. Allow it in your browser settings.'),{enableHighAccuracy:true,timeout:10000});
-  mapLayer=(L.markerClusterGroup?L.markerClusterGroup({showCoverageOnHover:false,maxClusterRadius:48,spiderfyDistanceMultiplier:1.6,
-   iconCreateFunction:cl=>L.divIcon({html:`<div class="clu">${cl.getChildCount()}</div>`,className:'',iconSize:[48,48]})}):L.layerGroup()).addTo(map)}
- setTimeout(()=>map.invalidateSize(),50);drawPins()}
-let pins=[];
-function fitPins(fly){if(!map||!pins.length)return;const b=W.L.latLngBounds(pins.map(c=>[c.loc.lat,c.loc.lng])).pad(.3);fly?map.flyToBounds(b,{maxZoom:15,duration:.8}):map.fitBounds(b,{maxZoom:15})}
-function drawPins(){
- if(!map)return;const L=W.L;mapLayer.clearLayers();
- const pinned=cars.filter(c=>c.loc&&isFinite(c.loc.lat)&&isFinite(c.loc.lng));
- const css=getComputedStyle(document.documentElement);
- pinned.forEach(c=>{const r=rarOf(c),col=css.getPropertyValue('--'+r).trim()||'#8a8f98';
-  const face=okImg(c.img)?`<img src="${esc(c.img)}" alt="">`:art(c);
-  const icon=L.divIcon({className:'',html:`<div class="pin${r==='divine'?' holo':''}" style="--rc:${esc(col)};--rb:var(--${r}-bg)"><div class="pin-in"><div>${face}</div></div></div>`,iconSize:[46,56],iconAnchor:[23,54],popupAnchor:[0,-50]});
-  const box=document.createElement('div');box.className='pop-car';box.innerHTML=cover(c);
-  const b=document.createElement('b');b.textContent=nameOf(c);const y=document.createElement('span');y.textContent=[c.year,r[0].toUpperCase()+r.slice(1),short(c.value)].filter(Boolean).join(' · ');
-  const btn=document.createElement('button');btn.className='pop-btn';btn.textContent='View car';btn.onclick=()=>{map.closePopup();openSheet(c,'col')};box.append(b,y,btn);
-  L.marker([c.loc.lat,c.loc.lng],{icon,title:nameOf(c)}).bindPopup(box,{closeButton:false}).addTo(mapLayer)});
- pins=pinned;fitPins(false);
- $('mapCount').textContent=pinned.length?pinned.length+' pinned':'';
- $('mapNote').textContent=pinned.length?`${pinned.length} of ${cars.length} catches have a location. Only you can see this map.`:
-  'No pinned catches yet. Turn on “Save catch location” in the Camera tab, then go catch some cars.'}
-
-/* ---------- install as an app (Android prompt, iPhone instructions) ---------- */
-const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
-const ua=navigator.userAgent,isIOS=/iPad|iPhone|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-const isIOSSafari=isIOS&&/Safari/.test(ua)&&!/CriOS|FxiOS|EdgiOS|GSA|Instagram|FBAN|FBAV|Snapchat/.test(ua);
-let deferredInstall=null;
-const instSnoozed=()=>{const t=+ls.get('cardex_inst_x')||0;return Date.now()-t<7*864e5};
-function showInst(){if(IN_CLAUDE||standalone||instSnoozed())return;$('inst').classList.remove('hide')}
-addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;showInst()});
-addEventListener('appinstalled',()=>{$('inst').classList.add('hide');deferredInstall=null;toast('Cardex is on your home screen')});
-if(isIOS&&!standalone)showInst();
-$('instGo').onclick=async()=>{
- if(deferredInstall){deferredInstall.prompt();const r=await deferredInstall.userChoice.catch(()=>null);deferredInstall=null;if(r&&r.outcome==='accepted')$('inst').classList.add('hide');return}
- $('iosNote').classList.toggle('hide',isIOSSafari);$('iosDlg').showModal()};
-$('instX').onclick=()=>{$('inst').classList.add('hide');ls.set('cardex_inst_x',String(Date.now()))};
-$('iosOk').onclick=()=>$('iosDlg').close();
-$('iosDlg').addEventListener('click',e=>{if(e.target===$('iosDlg'))$('iosDlg').close()});
-// Home-screen shortcuts open a tab directly (#col, #map, #search)
-{const fromHash=()=>{const h=location.hash.slice(1);if(['cam','col','map','search'].includes(h)&&h!==tab)go(h)};setTimeout(fromHash,0);addEventListener('hashchange',fromHash)}
-
-/* ---------- boot ---------- */
-{const c=SH.sedan;$('idleCar').innerHTML=`<path d="${c.b}" stroke="#ffffffb3" stroke-width="2.5" stroke-linejoin="round"/><path d="${c.w}" fill="#ffffff1f" stroke="#ffffff66" stroke-width="1.5" stroke-linejoin="round"/>`+
- [78,246].map(x=>`<circle cx="${x}" cy="104" r="15" stroke="#ffffffb3" stroke-width="2.5"/><circle cx="${x}" cy="104" r="5" fill="#ffffff66"/>`).join('')}
-renderCol();initStore();
-(async()=>{if(IN_CLAUDE){const s=await use('sample');const l=s?await s.limits().catch(()=>null):null;sample=s;canImg=!!l?.images}})();
-if(!IN_CLAUDE&&'serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
-autoCam();
+if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
 </script>
 </body>
