@@ -23,8 +23,17 @@ If rejected reply ONLY: {"is_car":false,"kind":"toy|screen|print|render|none","r
 Step 2. Otherwise identify the main car as precisely as you can from what you actually see (badge, grille, lights, body shape): make, model, generation, likely year, trim if visible.${h ? `\nThe player says this car is: "${h.slice(0, 120)}". Trust that unless the photo clearly contradicts it.` : ''}
 Reply ONLY one JSON object in this shape: {"is_car":true,"confidence":"high|medium|low",${FIELDS.slice(1)}
 ${RULES}`;
-const SEARCH = q => `You are the car encyclopedia of Cardex. The user searched: "${q.slice(0, 120)}". It may be partial, misspelled or vague (for example "lambo", "that old ford mustang", "blue 90s japanese sports car"). Return up to 6 real production cars that best match, most likely first. If the query names one specific car, start with it and follow with its other generations, close variants and similar rivals. paint = that car's most iconic colour.
-Reply ONLY one JSON object in this shape: {"results":[${FIELDS}, ...]}
+// Search lists use a light shape (fast); full specs load when a car is opened (mode "car").
+const LIST_FIELDS = `{"make":string,"model":string,"year":string,"trim":string,"body":"sedan|coupe|hatchback|suv|truck|van|convertible|supercar|wagon","paint":"#rrggbb","value":number,"msrpNew":number,"wiki":string}`;
+const SEARCH = (q, exclude = []) => `You are the car encyclopedia of Cardex. The user searched: "${q.slice(0, 120)}". It may be partial, misspelled or vague (for example "lambo", "that old ford mustang", "blue 90s japanese sports car").
+Return up to 20 real production cars that match, best matches first, one entry per distinct model or generation (no duplicates).
+- If the search is a brand (like "BMW" or "Toyota"), list that brand's models: popular current models first, then well-known older models and classics, covering as many different models as you can.
+- If it names one specific car, start with it, then its other generations and close variants, then similar rivals.
+- If it is a description, list the cars that best fit it.${exclude.length ? `\nDo NOT include any of these, they are already shown: ${exclude.slice(0, 80).join('; ')}.` : ''}
+year = one model year (a single number as a string). paint = the car's most iconic colour. value = typical current US market value in USD in average condition. msrpNew = original US base price in USD.
+Reply ONLY one JSON object: {"results":[${LIST_FIELDS}, ...]}`;
+const CAR = c => `You are the car encyclopedia of Cardex. Give full details for this car: ${[c.year, c.make, c.model, c.trim].filter(Boolean).join(' ').slice(0, 120)}.
+Reply ONLY one JSON object in this shape: ${FIELDS}
 ${RULES}`;
 
 const SESSION_TTL = 60 * 60 * 24 * 90; // 90 days
@@ -172,25 +181,34 @@ export default {
     const body = await readJson();
     if (!body) return reply({ error: 'bad json' }, 400);
     const isSearch = body.mode === 'search';
-    let prompt, image = null;
+    const isCar = body.mode === 'car';
+    let prompt, image = null, cacheId = '';
     if (isSearch) {
       const q = typeof body.query === 'string' ? body.query.trim() : '';
       if (!q) return reply({ error: 'empty query' }, 400);
-      prompt = SEARCH(q);
+      const exclude = Array.isArray(body.exclude) ? body.exclude.filter(x => typeof x === 'string').map(x => x.slice(0, 60)) : [];
+      prompt = SEARCH(q, exclude);
+      cacheId = 'search?q=' + encodeURIComponent(q.toLowerCase().replace(/\s+/g, ' ')) + '&page=' + Math.ceil(exclude.length / 20);
+    } else if (isCar) {
+      const c = body.car && typeof body.car === 'object' ? body.car : {};
+      const car = { make: String(c.make || '').slice(0, 40), model: String(c.model || '').slice(0, 60), year: String(c.year || '').slice(0, 10), trim: String(c.trim || '').slice(0, 40) };
+      if (!car.make && !car.model) return reply({ error: 'no car' }, 400);
+      prompt = CAR(car);
+      cacheId = 'car?k=' + encodeURIComponent(Object.values(car).join(' ').toLowerCase());
     } else {
       if (typeof body.image !== 'string' || body.image.length < 100 || body.image.length > 4_000_000) return reply({ error: 'bad image' }, 400);
       image = body.image;
       prompt = SCAN(typeof body.hint === 'string' ? body.hint : '');
     }
 
-    const cacheKey = isSearch ? new Request('https://cardex-cache.local/search?q=' + encodeURIComponent(body.query.trim().toLowerCase().replace(/\s+/g, ' '))) : null;
+    const cacheKey = cacheId ? new Request('https://cardex-cache.local/v2/' + cacheId) : null;
     if (cacheKey) {
       const hit = await caches.default.match(cacheKey);
       if (hit) return new Response(hit.body, { headers: { ...cors, 'content-type': 'application/json', 'x-cardex-cache': 'hit' } });
     }
     let text;
     try {
-      text = env.ANTHROPIC_API_KEY ? await askClaude(env, prompt, image, isSearch) : await askWorkersAI(env, prompt, image, isSearch);
+      text = env.ANTHROPIC_API_KEY ? await askClaude(env, prompt, image, isSearch) : await askWorkersAI(env, prompt, image, isSearch || isCar);
     } catch (e) {
       if (e && e.status === 429) return reply({ error: 'Cardex is busy right now. Try again later.' }, 429);
       return reply({ error: 'AI request failed', detail: String(e && e.message || e).slice(0, 300) }, 502);
@@ -198,8 +216,9 @@ export default {
     const m = String(text || '').match(/\{[\s\S]*\}/);
     let data;
     try { data = JSON.parse(m ? m[0] : text); }
-    catch { return reply({ error: 'could not parse model reply', detail: String(text || '').slice(0, 300) }, 502); }
-    if (cacheKey && Array.isArray(data.results) && data.results.length) {
+    catch { data = isSearch ? salvageResults(text) : salvageObject(text); }
+    if (!data) return reply({ error: 'could not parse model reply', detail: String(text || '').slice(0, 300) }, 502);
+    if (cacheKey && ((Array.isArray(data.results) && data.results.length) || (isCar && (data.make || data.model)))) {
       ctx.waitUntil(caches.default.put(cacheKey, new Response(JSON.stringify(data), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=604800' } })));
     }
     return reply(data);
@@ -269,4 +288,35 @@ async function askWorkersAI(env, prompt, image, isSearch) {
     }
   }
   return aiText(await run(TEXT_MODEL, { input: prompt, reasoning: { effort: 'low' } }));
+}
+
+
+// ---------- tolerant JSON (free models sometimes cut off or slip) ----------
+function cleanJson(t) {
+  return t
+    .replace(/,\s*([}\]])/g, '$1')                                  // trailing commas
+    .replace(/:\s*(\d+)\s*[-–]\s*(\d+)(\s*[,}])/g, ':$1$3')          // "hp": 150-200  -> 150
+    .replace(/:\s*(\d{1,3}(?:,\d{3})+)(\s*[,}])/g, (_, n, e) => ':' + n.replace(/,/g, '') + e) // 1,020 -> 1020
+    .replace(/:\s*(NaN|undefined|N\/A)(\s*[,}])/gi, ':null$2');
+}
+function tryParse(t) { try { return JSON.parse(t); } catch { try { return JSON.parse(cleanJson(t)); } catch { return null; } } }
+// Pull every complete {...} car object out of a results array, even if the reply was cut off.
+function salvageResults(text) {
+  const s = String(text || ''), start = s.indexOf('[');
+  if (start < 0) return null;
+  const cars = [];
+  let depth = 0, from = -1, inStr = false, esc = false;
+  for (let i = start + 1; i < s.length; i++) {
+    const ch = s[i];
+    if (inStr) { if (esc) esc = false; else if (ch === '\\') esc = true; else if (ch === '"') inStr = false; continue; }
+    if (ch === '"') inStr = true;
+    else if (ch === '{') { if (depth === 0) from = i; depth++; }
+    else if (ch === '}') { depth--; if (depth === 0 && from >= 0) { const o = tryParse(s.slice(from, i + 1)); if (o && (o.make || o.model)) cars.push(o); from = -1; } }
+    else if (ch === ']' && depth === 0) break;
+  }
+  return cars.length ? { results: cars } : null;
+}
+function salvageObject(text) {
+  const m = String(text || '').match(/\{[\s\S]*\}/);
+  return m ? tryParse(m[0]) : null;
 }
