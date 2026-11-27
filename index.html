@@ -257,6 +257,7 @@ dl.spec dt{color:var(--mute)}dl.spec dd{margin:0;font-weight:600}
   <dl class="spec" id="hSpec"></dl>
   <div class="fact" id="hFact"></div>
   <div class="mine hide" id="hMine"><img id="hMineImg" alt="Your photo"><span id="hMineTxt"></span></div>
+  <div class="note" id="hTier"></div>
   <div class="note" id="hNote"></div>
   <div class="acts" id="hActs"></div>
   <form class="fix hide" id="fix"><input class="field" id="fixIn" placeholder="Wrong car? Type what it is" aria-label="Correct the car"><button class="btn g" type="submit">Rescan</button></form>
@@ -296,6 +297,10 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const money=n=>typeof n==='number'&&isFinite(n)&&n>0?'$'+Math.round(n).toLocaleString('en-US'):'—';
 const short=n=>!n?'$0':n>=1e6?'$'+(n/1e6).toFixed(1)+'M':n>=1e4?'$'+Math.round(n/1e3)+'k':money(n);
 const rar=r=>RANK[String(r).toLowerCase()]!=null?String(r).toLowerCase():'common';
+// Rarity comes from what the car is worth today.
+const TIERS=[[1e6,'legendary'],[150000,'epic'],[50000,'rare'],[20000,'uncommon'],[0,'common']];
+const tierOf=v=>{v=Number(v)||0;return TIERS.find(t=>v>=t[0])[1]};
+const rarOf=c=>c&&c.value?tierOf(c.value):rar(c&&c.rarity);
 const okImg=u=>typeof u==='string'&&/^https:\/\/upload\.wikimedia\.org\//.test(u);
 const okData=u=>typeof u==='string'&&u.startsWith('data:image/');
 const str=(v,m=80)=>v==null?'':String(v).slice(0,m);
@@ -306,7 +311,7 @@ let canImg=false,cars=[],page=0,selecting=false,sel=new Set(),pending=null,lastB
 function toast(t){const e=$('toast');e.textContent=t;e.classList.remove('hide');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.add('hide'),2800)}
 function norm(r){return{make:str(r.make),model:str(r.model),year:str(r.year,20),trim:str(r.trim),body:BODIES.includes(String(r.body).toLowerCase())?String(r.body).toLowerCase():'sedan',
  paint:/^#[0-9a-f]{6}$/i.test(r.paint||'')?r.paint:'#8a8f98',color:str(r.color,30),engine:str(r.engine),hp:num(r.hp),drivetrain:str(r.drivetrain,20),topSpeed:num(r.topSpeed),
- zeroTo60:num(r.zeroTo60),origin:str(r.origin,40),msrpNew:num(r.msrpNew),value:num(r.value),rarity:rar(r.rarity),fact:str(r.fact,240),wiki:str(r.wiki,120),confidence:str(r.confidence,10)}}
+ zeroTo60:num(r.zeroTo60),origin:str(r.origin,40),msrpNew:num(r.msrpNew),value:num(r.value),rarity:tierOf(num(r.value)),fact:str(r.fact,240),wiki:str(r.wiki,120),confidence:str(r.confidence,10)}}
 
 /* ---------- drawn car art: fallback cover when no photo loads ---------- */
 const A1='L264,104 A18,18 0 0 0 228,104 L96,104 A18,18 0 0 0 60,104',A2='L266,102 A20,20 0 0 0 226,102 L98,102 A20,20 0 0 0 58,102';
@@ -327,7 +332,7 @@ function art(c){const s=SH[c.body]||SH.sedan,p=/^#[0-9a-f]{6}$/i.test(c.paint||'
  return`<svg viewBox="0 18 320 108" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${shade(p,.28)}"/><stop offset=".55" stop-color="${p}"/><stop offset="1" stop-color="${shade(p,-.35)}"/></linearGradient></defs>
  <ellipse cx="162" cy="121" rx="150" ry="5" fill="#000" opacity=".22"/><path d="${s.b}" fill="url(#${id})" stroke="${shade(p,-.45)}" stroke-width="1.5"/><path d="${s.w}" fill="#1c2632" opacity=".92"/>
  <ellipse cx="${s.h[0]}" cy="${s.h[1]}" rx="7" ry="3.5" fill="#fff6c8"/><ellipse cx="${s.t[0]}" cy="${s.t[1]}" rx="4" ry="4" fill="#e0262b"/>${wh}</svg>`}
-function cover(c,big){const u=big?(c.imgL||c.img):c.img;return`<div class="cv" style="--rc:var(--${rar(c.rarity)})" data-b="${esc(c.body)}" data-p="${esc(c.paint)}">${okImg(u)?`<img src="${esc(u)}" alt="" loading="lazy" decoding="async">${big?'<span class="credit">Photo: Wikipedia</span>':''}`:art(c)}</div>`}
+function cover(c,big){const u=big?(c.imgL||c.img):c.img;return`<div class="cv" style="--rc:var(--${rarOf(c)})" data-b="${esc(c.body)}" data-p="${esc(c.paint)}">${okImg(u)?`<img src="${esc(u)}" alt="" loading="lazy" decoding="async">${big?'<span class="credit">Photo: Wikipedia</span>':''}`:art(c)}</div>`}
 // A photo that fails to load swaps to the drawn art.
 document.addEventListener('error',e=>{const im=e.target;if(im.tagName!=='IMG'||!im.parentElement||!im.parentElement.classList.contains('cv'))return;const d=im.parentElement;d.innerHTML=art({body:d.dataset.b,paint:d.dataset.p})},true);
 
@@ -355,8 +360,8 @@ async function photos(list){
 }
 
 /* ---------- AI ---------- */
-const FIELDS=`{"make":"Toyota","model":"Supra","year":"1998","trim":"Turbo","body":"coupe","paint":"#c8102e","color":"Red","engine":"3.0L twin-turbo I6","hp":320,"drivetrain":"RWD","topSpeed":155,"zeroTo60":4.6,"origin":"Japan","msrpNew":40000,"value":95000,"rarity":"epic","fact":"One short fun fact.","wiki":"Toyota Supra"}`;
-const RULES=`Field rules: body is one of sedan, coupe, hatchback, suv, truck, van, convertible, supercar, wagon. paint is a hex colour. msrpNew = original US base price in USD (number). value = typical current US market value in USD in average condition (number). hp, topSpeed (mph), zeroTo60 (seconds) are numbers or null. rarity: common = everyday cars; uncommon = enthusiast or older cars; rare = sports cars and classics; epic = supercars and sought-after icons; legendary = hypercars, one-offs, museum pieces. wiki = the exact title of the English Wikipedia article for this model or generation.`;
+const FIELDS=`{"make":"Toyota","model":"Supra","year":"1998","trim":"Turbo","body":"coupe","paint":"#c8102e","color":"Red","engine":"3.0L twin-turbo I6","hp":320,"drivetrain":"RWD","topSpeed":155,"zeroTo60":4.6,"origin":"Japan","msrpNew":40000,"value":95000,"fact":"One short fun fact.","wiki":"Toyota Supra"}`;
+const RULES=`Field rules: body is one of sedan, coupe, hatchback, suv, truck, van, convertible, supercar, wagon. paint is a hex colour. msrpNew = original US base price in USD (number). value = typical current US market value in USD in average condition (number). hp, topSpeed (mph), zeroTo60 (seconds) are numbers or null. wiki = the exact title of the English Wikipedia article for this model or generation.`;
 const SCAN=h=>`You are the recognition engine of Cardex, a game where people collect cars by photographing real ones in person.
 Step 1, anti-cheat. Decide whether this photo shows a REAL, FULL-SIZE vehicle photographed in person. Reject it if the car is a toy, die-cast, scale model, model kit, LEGO, RC car or keychain (judge scale against the surroundings: fingers, tables, carpet, shelves, packaging; very shallow depth of field; plastic sheen; simplified details), or if the photo is of a screen, monitor, TV, phone, printed photo, poster, magazine or billboard (pixel grid, moiré, bezels, screen glare, paper edges), or a video-game render, drawing or AI image. When genuinely in doubt, reject.
 If rejected reply ONLY: {"is_car":false,"kind":"toy|screen|print|render|none","reason":"short friendly reason"}
@@ -513,11 +518,12 @@ async function scan(hint){
 /* ---------- detail sheet ---------- */
 function specRows(c){return[['Body',c.body],['Engine',c.engine],['Power',c.hp?c.hp+' hp':''],['Drivetrain',c.drivetrain],['Top speed',c.topSpeed?c.topSpeed+' mph':''],['0–60 mph',c.zeroTo60?c.zeroTo60+' s':''],['Made in',c.origin]]
  .filter(r=>r[1]).map(r=>`<dt>${esc(r[0])}</dt><dd style="text-transform:${r[0]==='Body'?'capitalize':'none'}">${esc(r[1])}</dd>`).join('')}
+function tierNote(r){return{common:'Common: worth under $20k',uncommon:'Uncommon: worth $20k–$50k',rare:'Rare: worth $50k–$150k',epic:'Epic: worth $150k–$1M',legendary:'Legendary: worth $1M or more'}[r]}
 function owns(c){const k=nameOf(c).toLowerCase();return cars.some(x=>nameOf(x).toLowerCase()===k)}
 function openSheet(c,mode){
  sheetCar=c;$('hHero').outerHTML=cover(c,true).replace('class="cv"','class="cv" id="hHero"');
  $('hName').textContent=nameOf(c);$('hYear').textContent=[c.year,c.trim].filter(Boolean).join(' · ');
- const r=rar(c.rarity);$('hRare').textContent=r;$('hRare').style.background=`var(--${r})`;
+ const r=rarOf(c);$('hTier').textContent=tierNote(r);$('hRare').textContent=r;$('hRare').style.background=`var(--${r})`;
  $('hVal').textContent=money(c.value);$('hMsrp').textContent=money(c.msrpNew);$('hSpec').innerHTML=specRows(c);
  $('hFact').textContent=c.fact||'';$('hFact').classList.toggle('hide',!c.fact);
  const mine=mode==='col'&&okData(c.photo);$('hMine').classList.toggle('hide',!mine);
@@ -542,9 +548,9 @@ $('sheet').addEventListener('click',e=>{if(e.target===$('sheet'))$('sheet').clos
 $('fix').addEventListener('submit',e=>{e.preventDefault();const h=$('fixIn').value.trim();if(h){keepShot=true;$('sheet').close();scan(h)}});
 
 /* ---------- collection: paged grid, multi-select delete ---------- */
-const SORTS={new:(a,b)=>(b.ts||0)-(a.ts||0),value:(a,b)=>(b.value||0)-(a.value||0),rarity:(a,b)=>RANK[rar(b.rarity)]-RANK[rar(a.rarity)]||(b.value||0)-(a.value||0),
+const SORTS={new:(a,b)=>(b.ts||0)-(a.ts||0),value:(a,b)=>(b.value||0)-(a.value||0),rarity:(a,b)=>RANK[rarOf(b)]-RANK[rarOf(a)]||(b.value||0)-(a.value||0),
  year:(a,b)=>(parseInt(b.year)||0)-(parseInt(a.year)||0),name:(a,b)=>nameOf(a).localeCompare(nameOf(b))};
-function card(c,i,selMode){const r=rar(c.rarity);return`<button class="card${selMode&&sel.has(c.id)?' on':''}" data-i="${i}">${selMode?'<span class="tick">✓</span>':''}${cover(c)}
+function card(c,i,selMode){const r=rarOf(c);return`<button class="card${selMode&&sel.has(c.id)?' on':''}" data-i="${i}">${selMode?'<span class="tick">✓</span>':''}${cover(c)}
  <div class="bd"><h4>${esc(nameOf(c))}</h4><div class="mt"><span><i class="dot" style="background:var(--${r})"></i>${esc(c.year)}</span><b>${esc(short(c.value))}</b></div></div></button>`}
 let view=[];
 function renderCol(){
@@ -658,7 +664,7 @@ function drawPins(){
  if(!map)return;const L=W.L;mapLayer.clearLayers();
  const pinned=cars.filter(c=>c.loc&&isFinite(c.loc.lat)&&isFinite(c.loc.lng));
  const css=getComputedStyle(document.documentElement);
- pinned.forEach(c=>{const r=rar(c.rarity),col=css.getPropertyValue('--'+r).trim()||'#8a8f98';
+ pinned.forEach(c=>{const r=rarOf(c),col=css.getPropertyValue('--'+r).trim()||'#8a8f98';
   const face=okImg(c.img)?`<img src="${esc(c.img)}" alt="">`:art(c);
   const icon=L.divIcon({className:'',html:`<div class="pin" style="--rc:${esc(col)}"><div class="pin-in"><div>${face}</div></div></div>`,iconSize:[46,56],iconAnchor:[23,54],popupAnchor:[0,-50]});
   const box=document.createElement('div');box.className='pop-car';box.innerHTML=cover(c);
