@@ -419,7 +419,7 @@ If rejected reply ONLY: {"is_car":false,"kind":"toy|screen|print|render|none","r
 Step 2. Otherwise identify the main car as precisely as you can (make, model, generation, likely year, trim if visible). paint = the car's actual colour in the photo.${h?`\nThe player says this car is: "${h.slice(0,120)}". Trust that unless the photo clearly contradicts it.`:''}
 Reply ONLY one JSON object: {"is_car":true,"confidence":"high|medium|low",${FIELDS.slice(1)}
 ${RULES}`;
-const SEARCH=q=>`You are the car encyclopedia of Cardex. The user searched: "${q.slice(0,120)}". It may be partial, misspelled or vague (for example "lambo", "that old ford mustang", "blue 90s japanese sports car"). Return up to 8 real production cars that best match, most likely first. If the query names one specific car, start with it and follow with its other generations, close variants and similar rivals. paint = that car's most iconic colour.
+const SEARCH=q=>`You are the car encyclopedia of Cardex. The user searched: "${q.slice(0,120)}". It may be partial, misspelled or vague (for example "lambo", "that old ford mustang", "blue 90s japanese sports car"). Return up to 6 real production cars that best match, most likely first. If the query names one specific car, start with it and follow with its other generations, close variants and similar rivals. paint = that car's most iconic colour.
 Reply ONLY one JSON object: {"results":[${FIELDS}]}
 ${RULES}`;
 async function b64(blob){return new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(String(f.result).split(',')[1]);f.onerror=no;f.readAsDataURL(blob)})}
@@ -432,7 +432,7 @@ async function ask(kind,arg){
  return r.json();
 }
 function errCopy(c){return({no_ai:'Scanning isn’t available here. Open Cardex in the Claude app.',no_worker:'Scanning isn’t set up yet. Add the Worker URL to config.js.',
- not_granted:'Cardex needs permission to use Claude. Allow it when asked, then try again.',rate_limited:'Too many requests. Wait a minute and try again.',
+ not_granted:'Cardex needs permission to use Claude. Allow it when asked, then try again.',rate_limited:'Cardex is busy right now. Try again in a bit.',
  image_rejected:'That photo couldn’t be read. Try again.',invalid_json:'That came back garbled. Try again.'})[c]||'Something went wrong. Check your connection and try again.'}
 
 /* ---------- storage: this device (IndexedDB), synced to your Cardex account when logged in ---------- */

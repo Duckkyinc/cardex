@@ -5,7 +5,8 @@
 //  - Players:  GET /users?q=prefix, GET /u/:username              (public collections, without personal photos or locations)
 //
 // Settings (Cloudflare dashboard > your Worker > Settings > Variables and Secrets):
-//   ANTHROPIC_API_KEY  (secret, required)  your key from console.anthropic.com
+//   ANTHROPIC_API_KEY  (secret, optional)  a Claude key for the best accuracy. Without it, Cardex uses
+//                                          Cloudflare's free Workers AI (bound as AI in wrangler.toml).
 //   ALLOWED_ORIGIN     (text, recommended) e.g. https://duckkyinc.github.io  so only your site can use it
 //   MODEL              (text, optional)    defaults to claude-sonnet-5-5
 // Bindings: a KV namespace bound as CARDEX (stores accounts, sessions and collections).
@@ -20,7 +21,7 @@ If rejected reply ONLY: {"is_car":false,"kind":"toy|screen|print|render|none","r
 Step 2. Otherwise identify the main car as precisely as you can (make, model, generation, likely year, trim if visible). paint = the car's actual colour in the photo.${h ? `\nThe player says this car is: "${h.slice(0, 120)}". Trust that unless the photo clearly contradicts it.` : ''}
 Reply ONLY one JSON object: {"is_car":true,"confidence":"high|medium|low",${FIELDS.slice(1)}
 ${RULES}`;
-const SEARCH = q => `You are the car encyclopedia of Cardex. The user searched: "${q.slice(0, 120)}". It may be partial, misspelled or vague (for example "lambo", "that old ford mustang", "blue 90s japanese sports car"). Return up to 8 real production cars that best match, most likely first. If the query names one specific car, start with it and follow with its other generations, close variants and similar rivals. paint = that car's most iconic colour.
+const SEARCH = q => `You are the car encyclopedia of Cardex. The user searched: "${q.slice(0, 120)}". It may be partial, misspelled or vague (for example "lambo", "that old ford mustang", "blue 90s japanese sports car"). Return up to 6 real production cars that best match, most likely first. If the query names one specific car, start with it and follow with its other generations, close variants and similar rivals. paint = that car's most iconic colour.
 Reply ONLY one JSON object: {"results":[${FIELDS}]}
 ${RULES}`;
 
@@ -166,38 +167,86 @@ export default {
 
     // ---------- AI (scan / search) ----------
     if (path !== '/' || request.method !== 'POST') return reply({ error: 'not found' }, 404);
-    if (!env.ANTHROPIC_API_KEY) return reply({ error: 'ANTHROPIC_API_KEY is not set' }, 500);
     const body = await readJson();
     if (!body) return reply({ error: 'bad json' }, 400);
-
-    let content, maxTokens;
-    if (body.mode === 'search') {
+    const isSearch = body.mode === 'search';
+    let prompt, image = null;
+    if (isSearch) {
       const q = typeof body.query === 'string' ? body.query.trim() : '';
       if (!q) return reply({ error: 'empty query' }, 400);
-      content = [{ type: 'text', text: SEARCH(q) }];
-      maxTokens = 3500;
+      prompt = SEARCH(q);
     } else {
-      const { image, hint } = body;
-      if (typeof image !== 'string' || image.length < 100 || image.length > 4_000_000) return reply({ error: 'bad image' }, 400);
-      content = [
-        { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: image } },
-        { type: 'text', text: SCAN(typeof hint === 'string' ? hint : '') },
-      ];
-      maxTokens = 900;
+      if (typeof body.image !== 'string' || body.image.length < 100 || body.image.length > 4_000_000) return reply({ error: 'bad image' }, 400);
+      image = body.image;
+      prompt = SCAN(typeof body.hint === 'string' ? body.hint : '');
     }
 
-    const res = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model: env.MODEL || 'claude-sonnet-5-5', max_tokens: maxTokens, messages: [{ role: 'user', content }] }),
-    });
-    if (res.status === 429) return reply({ error: 'rate limited' }, 429);
-    if (!res.ok) return reply({ error: 'upstream ' + res.status, detail: (await res.text()).slice(0, 300) }, 502);
-
-    const data = await res.json();
-    const text = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
-    const m = text.match(/\{[\s\S]*\}/);
+    let text;
+    try {
+      text = env.ANTHROPIC_API_KEY ? await askClaude(env, prompt, image, isSearch) : await askWorkersAI(env, prompt, image, isSearch);
+    } catch (e) {
+      if (e && e.status === 429) return reply({ error: 'Cardex is busy right now. Try again later.' }, 429);
+      return reply({ error: 'AI request failed', detail: String(e && e.message || e).slice(0, 300) }, 502);
+    }
+    const m = String(text || '').match(/\{[\s\S]*\}/);
     try { return reply(JSON.parse(m ? m[0] : text)); }
     catch { return reply({ error: 'could not parse model reply' }, 502); }
   },
 };
+
+
+// ---------- AI providers ----------
+async function askClaude(env, prompt, image, isSearch) {
+  const content = image
+    ? [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: image } }, { type: 'text', text: prompt }]
+    : [{ type: 'text', text: prompt }];
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+    body: JSON.stringify({ model: env.MODEL || 'claude-sonnet-5-5', max_tokens: isSearch ? 3500 : 900, messages: [{ role: 'user', content }] }),
+  });
+  if (!res.ok) throw Object.assign(new Error('claude ' + res.status + ' ' + (await res.text()).slice(0, 200)), { status: res.status });
+  const data = await res.json();
+  return (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
+}
+
+// Cloudflare Workers AI: free daily allowance on every account, no key needed.
+const VISION_MODEL = '@cf/meta/llama-3.2-11b-vision-instruct';
+const TEXT_MODEL = '@cf/openai/gpt-oss-120b';
+function aiText(r) {
+  if (!r) return '';
+  if (typeof r === 'string') return r;
+  if (typeof r.response === 'string') return r.response;
+  if (r.response && typeof r.response === 'object') return JSON.stringify(r.response);
+  const c = r.choices && r.choices[0] && r.choices[0].message && r.choices[0].message.content;
+  if (c) return c;
+  if (typeof r.output_text === 'string') return r.output_text;
+  if (Array.isArray(r.output)) {
+    const parts = [];
+    for (const o of r.output) for (const c of (o.content || [])) if (c && typeof c.text === 'string' && (o.type === 'message' || c.type === 'output_text')) parts.push(c.text);
+    if (parts.length) return parts.join('');
+  }
+  return JSON.stringify(r);
+}
+async function askWorkersAI(env, prompt, image, isSearch) {
+  if (!env.AI) throw new Error('Workers AI is not bound (add [ai] binding = "AI" to wrangler.toml)');
+  const run = async (model, input) => {
+    try { return await env.AI.run(model, input); }
+    catch (e) {
+      const msg = String(e && e.message || e);
+      if (/neuron|daily|limit|quota|capacity|429/i.test(msg)) throw Object.assign(new Error(msg), { status: 429 });
+      throw e;
+    }
+  };
+  if (image) {
+    const bytes = Uint8Array.from(atob(image), ch => ch.charCodeAt(0));
+    const input = { messages: [{ role: 'user', content: prompt }], image: [...bytes], max_tokens: 700, temperature: 0.2 };
+    try { return aiText(await run(VISION_MODEL, input)); }
+    catch (e) {
+      // Meta's model needs its licence accepted once per account.
+      if (/agree/i.test(String(e && e.message))) { await env.AI.run(VISION_MODEL, { prompt: 'agree' }); return aiText(await run(VISION_MODEL, input)); }
+      throw e;
+    }
+  }
+  return aiText(await run(TEXT_MODEL, { input: prompt, reasoning: { effort: 'low' } }));
+}

@@ -8,3 +8,7 @@ kv_namespaces = [{ binding = "CARDEX", id = "64c5f3a6431b4713aaafcdbe1f3a9ec2" }
 
 [vars]
 ALLOWED_ORIGIN = "https://duckkyinc.github.io"
+
+# Cloudflare's built-in AI (free daily allowance). Used for scans and search when no Claude key is set.
+[ai]
+binding = "AI"
