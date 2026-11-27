@@ -5,8 +5,11 @@
 //  - Players:  GET /users?q=prefix, GET /u/:username              (public collections, without personal photos or locations)
 //
 // Settings (Cloudflare dashboard > your Worker > Settings > Variables and Secrets):
-//   ANTHROPIC_API_KEY  (secret, optional)  a Claude key for the best accuracy. Without it, Cardex uses
-//                                          Cloudflare's free Workers AI (bound as AI in wrangler.toml).
+//   GEMINI_API_KEY     (secret, optional)  free key from aistudio.google.com: tried first
+//   GROQ_API_KEY       (secret, optional)  free key from console.groq.com: last backup
+//   ANTHROPIC_API_KEY  (secret, optional)  a paid Claude key; if set it is used before everything else
+// AI order: Claude (if set) -> Gemini (free) -> Cloudflare Workers AI (free, bound as AI) -> Groq (free).
+// When one is out of free uses for the day or fails, the next one answers automatically.
 //   ALLOWED_ORIGIN     (text, recommended) e.g. https://duckkyinc.github.io  so only your site can use it
 //   MODEL              (text, optional)    defaults to claude-sonnet-5-5
 // Bindings: a KV namespace bound as CARDEX (stores accounts, sessions and collections).
@@ -218,7 +221,7 @@ export default {
       if (hit) return new Response(hit.body, { headers: { ...cors, 'content-type': 'application/json', 'x-cardex-cache': 'hit' } });
     }
     // Stream search results line by line with the free AI so cars appear as soon as each one is written.
-    if (isSearch && body.stream && !env.ANTHROPIC_API_KEY && env.AI) {
+    if (isSearch && body.stream && !env.ANTHROPIC_API_KEY && !env.GEMINI_API_KEY && env.AI && !resting('cf')) {
       const exclude = Array.isArray(body.exclude) ? body.exclude.filter(x => typeof x === 'string').map(x => x.slice(0, 60)) : [];
       const q = body.query.trim();
       try { return await streamSearch(env, ctx, [SEARCH_LINES(q, exclude, 'For this reply, only include cars with a model year of 2000 or newer.'), SEARCH_LINES(q, exclude, 'For this reply, only include cars with a model year before 2000. If there are none, reply with nothing.')], cacheKey, cors); }
@@ -226,7 +229,7 @@ export default {
     }
     let text;
     try {
-      text = env.ANTHROPIC_API_KEY ? await askClaude(env, prompt, image, isSearch) : await askWorkersAI(env, prompt, image, isSearch || isCar);
+      text = await askChain(env, prompt, image, isSearch || isCar);
     } catch (e) {
       if (e && e.status === 429) return reply({ error: 'Cardex is busy right now. Try again later.' }, 429);
       return reply({ error: 'AI request failed', detail: String(e && e.message || e).slice(0, 300) }, 502);
@@ -458,3 +461,71 @@ async function dbSearch(query, ctx) {
   return { matched: true, make: titleCase(make), query: rest, results, source: 'NHTSA' };
 }
 function titleCase(s) { return String(s).toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase()).replace(/\bBmw\b/, 'BMW').replace(/\bGmc\b/, 'GMC').replace(/\bMini\b/, 'MINI').replace(/-Benz/, '-Benz'); }
+
+
+// ---------- provider chain ----------
+// Providers that just ran out are skipped for a while so players don't wait on them.
+const restUntil = {};
+const resting = id => (restUntil[id] || 0) > Date.now();
+const rest = (id, ms) => { restUntil[id] = Date.now() + ms; };
+async function askChain(env, prompt, image, long) {
+  const chain = [];
+  if (env.ANTHROPIC_API_KEY) chain.push(['claude', () => askClaude(env, prompt, image, long)]);
+  if (env.GEMINI_API_KEY) chain.push(['gemini', () => askGemini(env, prompt, image, long)]);
+  if (env.AI) chain.push(['cf', () => askWorkersAI(env, prompt, image, long)]);
+  if (env.GROQ_API_KEY) chain.push(['groq', () => askGroq(env, prompt, image, long)]);
+  let lastErr = null, busy = false;
+  for (const [id, run] of chain) {
+    if (resting(id)) continue;
+    try {
+      const t = await run();
+      if (t && String(t).trim()) return t;
+      throw new Error(id + ' returned nothing');
+    } catch (e) {
+      lastErr = e;
+      if (e && e.status === 429) { busy = true; rest(id, 10 * 60 * 1000); }   // out of free uses: skip for 10 min
+      else rest(id, 20 * 1000);                                               // other hiccup: skip briefly
+    }
+  }
+  if (busy) throw Object.assign(new Error('all free AI is used up for now'), { status: 429 });
+  throw lastErr || new Error('no AI available');
+}
+const httpErr = async (name, res) => Object.assign(new Error(name + ' ' + res.status + ' ' + (await res.text()).slice(0, 200)), { status: res.status });
+
+// Google Gemini (free tier from aistudio.google.com). Uses Google's "latest Flash" names so it keeps working as models change.
+async function askGemini(env, prompt, image, long) {
+  const models = [env.GEMINI_MODEL, 'gemini-flash-latest', 'gemini-flash-lite-latest'].filter(Boolean);
+  const parts = [{ text: prompt }];
+  if (image) parts.push({ inline_data: { mime_type: 'image/jpeg', data: image } });
+  let last;
+  for (const model of models) {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+      body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { temperature: 0.2, maxOutputTokens: long ? 4000 : 900, responseMimeType: 'application/json' } }),
+    });
+    if (res.status === 404 || res.status === 400) { last = await httpErr('gemini', res); continue; }   // model name not available: try the next one
+    if (res.status === 429) throw Object.assign(new Error('gemini quota'), { status: 429 });
+    if (!res.ok) throw await httpErr('gemini', res);
+    const data = await res.json();
+    const text = (data.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
+    if (text) return text;
+    last = new Error('gemini empty ' + JSON.stringify(data.promptFeedback || data.candidates?.[0]?.finishReason || '').slice(0, 100));
+  }
+  throw last || new Error('gemini failed');
+}
+
+// Groq (free tier from console.groq.com). OpenAI-style API.
+async function askGroq(env, prompt, image, long) {
+  const model = image ? (env.GROQ_VISION_MODEL || 'qwen/qwen3.6-27b') : (env.GROQ_TEXT_MODEL || 'openai/gpt-oss-120b');
+  const content = image ? [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + image } }] : prompt;
+  const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: 'Bearer ' + env.GROQ_API_KEY },
+    body: JSON.stringify({ model, messages: [{ role: 'user', content }], temperature: 0.2, max_tokens: long ? 4000 : 900 }),
+  });
+  if (res.status === 429) throw Object.assign(new Error('groq quota'), { status: 429 });
+  if (!res.ok) throw await httpErr('groq', res);
+  const data = await res.json();
+  return data.choices?.[0]?.message?.content || '';
+}
