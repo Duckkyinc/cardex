@@ -69,6 +69,3 @@ export function checkUsername(name) {
   }
   return '';
 }
-
-// Two names that differ only by underscores count as the same name (speedy_sam = speedysam).
-export const nameKey = name => name.toLowerCase().replace(/_/g, '');
