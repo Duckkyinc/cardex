@@ -1,10 +1,10 @@
 name = "cardex-scan"
 main = "worker.js"
-compatibility_date = "2026-11-01"
+compatibility_date = "2025-11-01"
 
 # Accounts, sessions and collections live in this KV namespace.
 # Create it with:  npx wrangler kv namespace create CARDEX   and paste the id below.
-kv_namespaces = [{ binding = "CARDEX", id = "PASTE_KV_NAMESPACE_ID" }]
+kv_namespaces = [{ binding = "CARDEX", id = "64c5f3a6431b4713aaafcdbe1f3a9ec2" }]
 
 [vars]
 ALLOWED_ORIGIN = "https://duckkyinc.github.io"
