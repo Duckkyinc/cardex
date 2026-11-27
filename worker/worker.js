@@ -434,7 +434,7 @@ const NICK = { lambo: 'lamborghini', chevy: 'chevrolet', chev: 'chevrolet', vw: 
 const JUNK = /chassis|trailer|\bllc\b|\binc\b|tank|\bbus\b|motorhome|motor home|stripped|cutaway|commercial|tractor|incomplete|\bcab\b|ambulance|hearse|limo|fire|step van|\bglider\b|\bf-?[5-9]\d0\b|\b[ef]-?[4-9]50\b/i;
 // Generic or kit-car entries like "'34", "Classic Sedan", "Roadster" are not real models of the brand.
 const GENERIC = /^['"]|^(?:classic|cordova|malibu|custom|street|hot ?rod|vintage|replica|kit)?\s*(?:sedan|coupe|roadster|pickup|wagon|hatchback|truck|convertible|tudor|fordor)s?$/i;
-const norm = t => t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const norm = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 // Fetch from the government API, letting Cloudflare's edge cache it (keeps sub-requests low).
 async function cachedJson(url, ctx, maxAge = 2592000) {
   const r = await fetch(url, { cf: { cacheTtl: maxAge, cacheEverything: true } });
@@ -532,7 +532,7 @@ Model | Full version name | first year | last year`;
   return out;
 }
 async function withVersions(env, ctx, make, models, cacheId) {
-  const key = new Request('https://cardex-cache.local/vers/v3/' + encodeURIComponent(cacheId));
+  const key = new Request('https://cardex-cache.local/vers/v4/' + encodeURIComponent(cacheId));
   const hit = await caches.default.match(key);
   if (hit) return hit.json();
   const use = models.slice(0, 120), batches = [];
