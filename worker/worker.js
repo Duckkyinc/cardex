@@ -650,7 +650,8 @@ async function askChain(env, prompt, image, long) {
       throw new Error(id + ' returned nothing');
     } catch (e) {
       lastErr = e;
-      if (e && e.status === 429) { busy = true; rest(id, 10 * 60 * 1000); }   // out of free uses: skip for 10 min
+      // Out of free uses. Cloudflare's limit is daily (skip 10 min); the others are mostly per minute (skip 1 min).
+      if (e && e.status === 429) { busy = true; rest(id, id === 'cf' ? 10 * 60 * 1000 : 60 * 1000); }
       else rest(id, 20 * 1000);                                               // other hiccup: skip briefly
     }
   }
