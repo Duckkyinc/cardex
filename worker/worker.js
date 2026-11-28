@@ -670,30 +670,37 @@ const httpErr = async (name, res) => Object.assign(new Error(name + ' ' + res.st
 // Google Gemini (free tier from aistudio.google.com). Uses Google's "latest Flash" names so it keeps working as models change.
 // Every Gemini model has its own free daily allowance, so Cardex rotates through all of them (best first)
 // and remembers which ones are used up so it doesn't keep asking them.
-const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3-flash-preview',
-  'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest', 'gemini-flash-latest'];
+// Lite models first: they answer in about a second, identify cars accurately and allow 500 scans a day each.
+// The Flash models are slower (they think first) and allow only 20 a day, so they're the backup.
+const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest',
+  'gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3-flash-preview', 'gemini-flash-latest'];
 const gemRest = {};
-async function askGemini(env, prompt, image, long) {
+// Used-up models are remembered for every scan (not just this one), so nobody waits on them.
+const restKey = m => new Request('https://cardex-cache.local/gemrest/' + m);
+async function gemResting(m) { if ((gemRest[m] || 0) > Date.now()) return true; const h = await caches.default.match(restKey(m)); if (!h) return false; const until = +(await h.text()) || 0; gemRest[m] = until; return until > Date.now(); }
+async function gemSetRest(ctx, m, ms) { const until = Date.now() + ms; gemRest[m] = until; try { await caches.default.put(restKey(m), new Response(String(until), { headers: { 'cache-control': 'public, max-age=' + Math.ceil(ms / 1000) } })); } catch {} }
+async function askGemini(env, prompt, image, long, ctx) {
   const all = [...new Set([env.GEMINI_MODEL, ...GEMINI_MODELS].filter(Boolean))];
   const models = image ? all : all.filter(m => /lite/.test(m));   // text jobs (search, specs) use the lite models so scans keep the best ones
   const parts = [{ text: prompt }];
   if (image) parts.push({ inline_data: { mime_type: 'image/jpeg', data: image } });
   let last;
   for (const model of models) {
-    if ((gemRest[model] || 0) > Date.now()) continue;
+    if (await gemResting(model)) continue;
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
       body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { temperature: 0.2, maxOutputTokens: long ? 6000 : 2500, responseMimeType: 'application/json' } }),
     });
-    if (res.status === 404 || res.status === 400) { gemRest[model] = Date.now() + 6 * 3600e3; last = await httpErr('gemini', res); continue; } // not available on this key
+    if (res.status === 404) { await gemSetRest(ctx, model, 6 * 3600e3); last = await httpErr('gemini', res); continue; } // not available on this key
+    if (res.status === 400) { last = await httpErr('gemini', res); continue; }
     if (res.status === 429) {
       const t = await res.text();
       // a daily limit is used up until Google resets it; a per-minute limit clears in a minute
-      gemRest[model] = Date.now() + (/PerDay/i.test(t) ? 3600e3 : 60e3);
+      await gemSetRest(ctx, model, /PerDay/i.test(t) ? 3 * 3600e3 : 60e3);
       last = Object.assign(new Error('gemini quota'), { status: 429 }); continue;
     }
-    if (res.status >= 500) { gemRest[model] = Date.now() + 60e3; last = await httpErr('gemini', res); continue; } // overloaded: try another
+    if (res.status >= 500) { await gemSetRest(ctx, model, 60e3); last = await httpErr('gemini', res); continue; } // overloaded: try another
     if (!res.ok) throw await httpErr('gemini', res);
     const data = await res.json();
     const text = (data.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');

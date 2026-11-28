@@ -590,7 +590,7 @@ async function ask(kind,arg){
  if(IN_CLAUDE){if(!sample||(kind==='scan'&&!canImg))throw{code:'no_ai'};return kind==='scan'?sample.json(SCAN(arg.hint),{images:[arg.blob]}):kind==='car'?sample.json(CAR(arg.car)):sample.json(SEARCH(arg.q,arg.exclude||[]))}
  if(!BASE)throw{code:'no_worker'};
  const body=kind==='scan'?{mode:'scan',image:await b64(arg.blob),...(arg.full?{full:await b64(arg.full)}:{}),...(arg.dark?{dark:true}:{}),hint:arg.hint||''}:kind==='car'?{mode:'car',car:arg.car}:{mode:'search',query:arg.q,exclude:arg.exclude||[]};
- const ac=new AbortController(),to=setTimeout(()=>ac.abort(),60000);
+ const ac=new AbortController(),to=setTimeout(()=>ac.abort(),95000);
  let r;try{r=await fetch(BASE+'/',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body),signal:ac.signal})}catch(_){throw{code:'network'}}finally{clearTimeout(to)}
  if(!r.ok)throw await failFrom(r);
  return r.json();
