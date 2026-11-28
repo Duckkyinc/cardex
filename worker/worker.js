@@ -22,12 +22,13 @@ import { checkUsername } from './names.js';
 // Shape of a car, described as a schema (no example values, so models can't copy them).
 const FIELDS = `{"make":string,"model":string,"year":string,"trim":string,"body":"sedan|coupe|hatchback|suv|truck|van|convertible|supercar|wagon","paint":"#rrggbb","color":string,"engine":string,"hp":number|null,"drivetrain":"FWD|RWD|AWD|4WD","topSpeed":number|null,"zeroTo60":number|null,"origin":string,"msrpNew":number,"value":number,"fact":string,"wiki":string}`;
 const RULES = `Field rules: fill every field with real facts for THIS car, never placeholder text. paint is the car's colour as a hex code. msrpNew = original US base price in USD. value = typical current US market value in USD in average condition. hp, topSpeed (mph) and zeroTo60 (seconds) are numbers or null if unknown. fact = one short, true, interesting fact about this car. wiki = the exact title of the English Wikipedia article for this model or generation.`;
-const SCAN = (h, again) => `You are the recognition engine of Cardex, a game where people collect cars by photographing real ones in person.
+const SCAN = (h, again, dark) => `You are the recognition engine of Cardex, a game where people collect cars by photographing real ones in person.
 Step 1, anti-cheat. Is this a photo taken in person of a REAL, FULL-SIZE vehicle?
 Reject it ONLY with clear evidence that it is: a drawing, cartoon, render, video-game or AI image; a toy, die-cast, scale model, LEGO or RC car (tiny next to fingers, tables, carpet, shelves, packaging); or a photo of a screen, TV, phone, printed photo, poster or magazine (pixel grid, moire, bezels, paper edges); or there is no vehicle at all.
 Real cars photographed on the street, in parking lots, driveways, dealerships or car shows ARE real, even if far away, partly cut off, at night, blurry, dirty, behind a window or covered in reflections. Never reject a car just because the photo is poor.
 If rejected reply ONLY: {"is_car":false,"kind":"toy|screen|print|render|none","reason":"short friendly reason"}
-Step 2. Identify the main car (the largest or closest one). Use every clue: badges and any readable lettering, grille shape, headlight and taillight design, wheels, body lines and proportions. Always give your best guess for make and model, even if only part of the car shows (use confidence "low" when unsure). Pick the generation whose design matches, then the most likely year in it, and the trim if badges show it.${again ? `\nA first look was unsure. Look again very carefully at every detail before answering.` : ''}${h ? `\nThe player says this car is: "${h.slice(0, 120)}". Trust that unless the photo clearly contradicts it.` : ''}
+Step 2. Identify the main car (the largest or closest one). Use every clue: badges and any readable lettering, grille shape, headlight and taillight design, wheels, body lines and proportions. Always give your best guess for make and model, even if only part of the car shows (use confidence "low" when unsure). Pick the generation whose design matches, then the most likely year in it, and the trim if badges show it.
+If the photo is dark or the car is far away, rely on the silhouette, roofline, proportions, wheel arches and the exact shape of the headlights and taillights (light signatures are very distinctive at night). Don't guess a common car just because details are hard to see.${dark ? `\nThis photo was taken in low light and brightened, so colours may look washed out or noisy: judge the paint colour carefully.` : ''}${again ? `\nA first look was unsure. Look again very carefully at every detail before answering.` : ''}${h ? `\nThe player says this car is: "${h.slice(0, 120)}". Trust that unless the photo clearly contradicts it.` : ''}
 Reply ONLY one JSON object in this shape: {"is_car":true,"confidence":"high|medium|low",${FIELDS.slice(1)}
 ${RULES}`;
 // Search lists use a light shape (fast); full specs load when a car is opened (mode "car").
@@ -234,7 +235,7 @@ async function handle(request, env, ctx) {
     } else {
       if (typeof body.image !== 'string' || body.image.length < 100 || body.image.length > 4_000_000) return reply({ error: 'bad image' }, 400);
       image = body.image;
-      prompt = SCAN(typeof body.hint === 'string' ? body.hint : '');
+      prompt = SCAN(typeof body.hint === 'string' ? body.hint : '', false, body.dark === true);
       // Optional full photo: the main image may be zoomed in on the car; the full one is used for a second look.
       if (typeof body.full === 'string' && body.full.length > 100 && body.full.length < 4_000_000) full = body.full;
     }
@@ -276,7 +277,7 @@ async function handle(request, env, ctx) {
       const unsure = (data.is_car === false && (!data.kind || data.kind === 'none')) || (data.is_car !== false && (!data.make || !data.model || data.confidence === 'low'));
       if (unsure) {
         try {
-          const t2 = await askChain(env, SCAN(typeof body.hint === 'string' ? body.hint : '', true), full || image, false);
+          const t2 = await askChain(env, SCAN(typeof body.hint === 'string' ? body.hint : '', true, body.dark === true), full || image, false);
           const m2 = String(t2 || '').match(/\{[\s\S]*\}/);
           let d2; try { d2 = JSON.parse(m2 ? m2[0] : t2); } catch { d2 = salvageObject(t2); }
           const rank = d => !d ? -1 : d.is_car === false ? 0 : !(d.make && d.model) ? 1 : ({ low: 2, medium: 3, high: 4 })[d.confidence] || 2;
