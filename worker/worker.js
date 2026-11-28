@@ -280,7 +280,7 @@ async function handle(request, env, ctx) {
     // Scans: if the AI saw no car or wasn't sure, take a second look (at the full photo when we have it).
     // Toys, screens and prints are not retried, so the anti-cheat stays strict.
     if (image && !isSearch && !isCar) {
-      const unsure = (data.is_car === false && (!data.kind || data.kind === 'none')) || (data.is_car !== false && (!data.make || !data.model || data.confidence === 'low'));
+      const unsure = (data.is_car === false && (!data.kind || data.kind === 'none')) || (data.is_car !== false && (!data.make || !data.model));
       if (unsure) {
         try {
           const t2 = await askChain(env, SCAN(typeof body.hint === 'string' ? body.hint : '', true, body.dark === true), full || image, false);
@@ -674,7 +674,8 @@ const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash
   'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest', 'gemini-flash-latest'];
 const gemRest = {};
 async function askGemini(env, prompt, image, long) {
-  const models = [...new Set([env.GEMINI_MODEL, ...GEMINI_MODELS].filter(Boolean))];
+  const all = [...new Set([env.GEMINI_MODEL, ...GEMINI_MODELS].filter(Boolean))];
+  const models = image ? all : all.filter(m => /lite/.test(m));   // text jobs (search, specs) use the lite models so scans keep the best ones
   const parts = [{ text: prompt }];
   if (image) parts.push({ inline_data: { mime_type: 'image/jpeg', data: image } });
   let last;

@@ -94,6 +94,7 @@ dialog#sheet{max-height:92dvh;overflow:hidden;overscroll-behavior:contain}
 .darkhint{position:absolute;top:62px;left:50%;transform:translateX(-50%);z-index:5;background:#000c;color:#fff;border:1px solid #ffffff30;border-radius:10px;padding:7px 12px;font-size:13.5px;font-weight:650;white-space:nowrap;pointer-events:none}
 .vf:has(.msg:not(.hide)) .zoomb,.vf:has(.msg:not(.hide)) .flashb,.vf:has(.msg:not(.hide)) .darkhint{display:none}.msg{z-index:6}
 .yrpick{width:auto;min-height:32px;height:32px;margin-top:6px;font-size:14px!important;padding:0 30px 0 10px;border-radius:8px}
+.msg .mrow{display:flex;gap:8px;margin-top:10px}.msg .mrow .btn{flex:1;min-height:40px;font-size:14px}
 .live.ok{background:var(--acc);color:var(--accink)}
 .msg{position:absolute;left:12px;right:12px;bottom:12px;z-index:4;background:#000d;color:#fff;border-radius:14px;padding:12px 14px;font-size:15px}
 .msg b{display:block}
@@ -715,7 +716,7 @@ function cropCar(src,w,h,box,bw){const k=w/bw;let [x,y,cw,ch]=box.map(v=>v*k);
  if(cw*ch>.5*w*h)return null;const m=.3;x-=cw*m;y-=ch*m;cw*=1+2*m;ch*=1+2*m;
  const minW=w*.22,minH=h*.22;if(cw<minW){x-=(minW-cw)/2;cw=minW}if(ch<minH){y-=(minH-ch)/2;ch=minH}
  x=Math.max(0,x);y=Math.max(0,y);cw=Math.min(cw,w-x);ch=Math.min(ch,h-y);
- const s=Math.min(1,1024/Math.max(cw,ch)),c=document.createElement('canvas');c.width=Math.round(cw*s);c.height=Math.round(ch*s);
+ const s=Math.min(1,896/Math.max(cw,ch)),c=document.createElement('canvas');c.width=Math.round(cw*s);c.height=Math.round(ch*s);
  c.getContext('2d').drawImage(src,x,y,cw,ch,0,0,c.width,c.height);return c}
 // Nothing is scanned while you aim. The only thing checked is how dark the picture is, to suggest the flash.
 const lumC=document.createElement('canvas');lumC.width=32;lumC.height=24;
@@ -829,12 +830,13 @@ async function useFrame(src,w,h){
  lastThumb=canvasFrom(src,w,h,800).toDataURL('image/jpeg',.68);const shown=canvasFrom(src,w,h,1024).toDataURL('image/jpeg',.8);
  const plain=canvasFrom(src,w,h,1024); // as taken, for finding the car
  lastDark=brighten(src); // scanning copy only
- const big=canvasFrom(src,w,h,1024);lastBlob=await new Promise(r=>big.toBlob(r,'image/jpeg',.88));lastFull=null;
+ const big=canvasFrom(src,w,h,896);lastBlob=await new Promise(r=>big.toBlob(r,'image/jpeg',.85));lastFull=null;
  $('shot').src=shown;$('shot').classList.remove('hide');$('idle').classList.add('hide');$('live').classList.add('hide');
  if(!IN_CLAUDE){busy=true;$('vf').classList.add('busy');
   try{await Promise.race([loadDet(),new Promise(r=>setTimeout(r,1500))]); // the add-on only helps; never wait long for it
   /* The on-phone check can miss real cars (close-ups, odd angles), so the AI makes the final call. */
   const box=lastDark?await carBox(plain,big):await carBox(big);const crop=box&&cropCar(src,w,h,box,big.width);
+  noCarSeen=!!det&&!box;
   if(crop){lastFull=lastBlob;lastBlob=await new Promise(r=>crop.toBlob(r,'image/jpeg',.88))}}
   catch(_){} finally{busy=false;$('vf').classList.remove('busy')}}
  scan('')}
@@ -861,8 +863,14 @@ $('camIn').addEventListener('change',async e=>{
  const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{useFrame(im,im.naturalWidth,im.naturalHeight);URL.revokeObjectURL(u)};im.onerror=()=>showMsg('Couldn’t read that photo','Try again.');im.src=u});
 function showMsg(t,d){const m=$('msg');m.innerHTML='<b></b><span></span>';m.querySelector('b').textContent=t;m.querySelector('span').textContent=d;m.classList.remove('hide')}
 function clearShot(){$('shot').classList.add('hide');$('vf').classList.remove('busy');if(!stream)$('idle').classList.remove('hide');pending=null;lastBlob=null;lastFull=null}
+let noCarSeen=false;
 async function scan(hint){
  if(!lastBlob)return;
+ // The phone's car-finder saw no car at all: ask first so an accidental shot doesn't use a scan.
+ if(noCarSeen&&!hint&&!reviewing){noCarSeen=false;$('vf').classList.remove('busy');
+  const m=$('msg');m.innerHTML='<b>No car spotted</b><span>Get the whole car in the frame, or scan this photo anyway.</span><div class="mrow"><button class="btn g" type="button" id="mRetake">Retake</button><button class="btn y" type="button" id="mAnyway">Scan anyway</button></div>';m.classList.remove('hide');
+  $('mRetake').onclick=()=>{m.classList.add('hide');clearShot()};$('mAnyway').onclick=()=>{m.classList.add('hide');scan('')};return}
+ noCarSeen=false;
  if(!navigator.onLine&&!reviewing){await queuePhoto();return}
  busy=true;$('shutter').disabled=true;$('vf').classList.add('busy');$('msg').classList.add('hide');
  try{
