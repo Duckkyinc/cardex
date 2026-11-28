@@ -828,17 +828,21 @@ async function useFrame(src,w,h){
  {const f=document.createElement('i');f.className='flash';$('vf').appendChild(f);setTimeout(()=>f.remove(),400);navigator.vibrate?.(15)}
  // Freeze this exact moment (the live video keeps moving while we work), at high resolution for zooming in.
  {const snap=canvasFrom(src,w,h,2048);src=snap;w=snap.width;h=snap.height}
- lastThumb=canvasFrom(src,w,h,800).toDataURL('image/jpeg',.68);const shown=canvasFrom(src,w,h,1024).toDataURL('image/jpeg',.8);
- const plain=canvasFrom(src,w,h,1024); // as taken, for finding the car
- lastDark=brighten(src); // scanning copy only
- const big=canvasFrom(src,w,h,896);lastBlob=await new Promise(r=>big.toBlob(r,'image/jpeg',.85));lastFull=null;
- $('shot').src=shown;$('shot').classList.remove('hide');$('idle').classList.add('hide');$('live').classList.add('hide');
+ // Show the frozen photo straight away; the prep below happens after it's on screen.
+ const quick=canvasFrom(src,w,h,1024);
+ await new Promise(r=>quick.toBlob(b=>{const old=$('shot').dataset.url;if(old)URL.revokeObjectURL(old);if(b){const u=URL.createObjectURL(b);$('shot').dataset.url=u;$('shot').src=u}r()},'image/jpeg',.8));
+ $('shot').classList.remove('hide');$('idle').classList.add('hide');$('live').classList.add('hide');
+ await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)));
+ const plain=quick; // as taken, for finding the car
+ const big=canvasFrom(src,w,h,896);lastDark=brighten(big); // scanning copy only (small, so it's quick)
+ lastBlob=await new Promise(r=>big.toBlob(r,'image/jpeg',.85));lastFull=null;
+ lastThumb=canvasFrom(src,w,h,800).toDataURL('image/jpeg',.68);
  if(!IN_CLAUDE){busy=true;$('vf').classList.add('busy');
-  try{await Promise.race([loadDet(),new Promise(r=>setTimeout(r,1500))]); // the add-on only helps; never wait long for it
+  try{await Promise.race([loadDet(),new Promise(r=>setTimeout(r,700))]); // the add-on only helps; never wait long for it
   /* The on-phone check can miss real cars (close-ups, odd angles), so the AI makes the final call. */
   const box=lastDark?await carBox(plain,big):await carBox(big);const crop=box&&cropCar(src,w,h,box,big.width);
   noCarSeen=!!det&&!box;
-  if(crop){lastFull=lastBlob;lastBlob=await new Promise(r=>crop.toBlob(r,'image/jpeg',.88))}}
+  if(crop){if(lastDark)brighten(crop);lastFull=lastBlob;lastBlob=await new Promise(r=>crop.toBlob(r,'image/jpeg',.88))}}
   catch(_){} finally{busy=false;$('vf').classList.remove('busy')}}
  scan('')}
 let busySince=0;
@@ -850,7 +854,7 @@ $('shutter').onclick=async()=>{
  if(noLive&&!IN_CLAUDE){$('camIn').click();return}
  if(await Promise.race([startCam(),new Promise(r=>setTimeout(()=>r(false),8000))])){
   // Camera just turned on: let it focus for a moment, then take the photo.
-  busy=true;await new Promise(r=>setTimeout(r,900));busy=false;
+  busy=true;await new Promise(r=>setTimeout(r,500));busy=false;
   if(camLive()&&video.videoWidth){shootLive();return}}
  if(!IN_CLAUDE){showMsg('Live camera is off','Tap the shutter again to use your phone’s camera instead.');return}
  // Photos are only ever taken inside Cardex, so nothing is saved to the camera roll.
