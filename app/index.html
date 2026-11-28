@@ -1290,11 +1290,12 @@ $('profBack').onclick=()=>{$('prof').classList.add('hide');$('sMain').classList.
 $('pGrid').addEventListener('click',e=>{const b=e.target.closest('.card');if(!b)return;const c=prof[+b.dataset.i];if(c)openSheet(c,'search')});
 
 /* ---------- catch locations + private map ---------- */
-let locOn=ls.get('cardex_loc')==='1',locP=null,map=null,mapLayer=null;
 const canMap=!IN_CLAUDE&&!!navigator.geolocation;
+// Every catch gets a pin on your private map (your phone asks for location once). Pins can be removed on the map without removing the car.
+let locOn=canMap,locP=null,map=null,mapLayer=null,locWarned=false;
 function getLoc(){return new Promise(ok=>{if(!locOn)return ok(null);
- navigator.geolocation.getCurrentPosition(p=>ok({lat:+p.coords.latitude.toFixed(5),lng:+p.coords.longitude.toFixed(5)}),()=>ok(null),{enableHighAccuracy:true,timeout:10000,maximumAge:5000})})}
-$('locTog').classList.toggle('hide',!canMap);$('locOn').checked=locOn;
+ navigator.geolocation.getCurrentPosition(p=>ok({lat:+p.coords.latitude.toFixed(5),lng:+p.coords.longitude.toFixed(5)}),e=>{if(e&&e.code===1&&!locWarned){locWarned=true;toast('Location is off, so catches won’t get map pins. You can allow it in your phone settings.')}ok(null)},{enableHighAccuracy:true,timeout:10000,maximumAge:5000})})}
+$('locTog').classList.add('hide');$('locOn').checked=locOn;
 $('locOn').addEventListener('change',()=>{
  if(!$('locOn').checked){locOn=false;ls.set('cardex_loc',null);$('locSub').textContent='Pins your catches on your private map';return}
  $('locSub').textContent='Asking for location…';
@@ -1362,7 +1363,7 @@ function drawPins(){
  pins=pinned;occlude();
  $('mapCount').textContent=pinned.length?pinned.length+' pinned':'';
  $('mapNote').textContent=pinned.length?`${pinned.length} of ${cars.length} catches have a location. Spin the globe and tap a pin. Only you can see this map.`:
-  'No pinned catches yet. Turn on “Save catch location” in the Camera tab, then go catch some cars.'}
+  'No pinned catches yet. Every car you catch from now on gets a pin here. Only you can see this map.'}
 
 /* ---------- install as an app (Android prompt, iPhone instructions) ---------- */
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
