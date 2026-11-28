@@ -60,6 +60,7 @@ button{cursor:pointer;background:none;border:0;padding:0;touch-action:manipulati
 @keyframes sw{to{top:calc(100% - 3px)}}
 @media(prefers-reduced-motion:reduce){.vf.busy .sweep{animation:none;top:50%}}
 .live{position:absolute;top:18px;left:50%;transform:translateX(-50%);z-index:4;background:#000b;color:#fff;border-radius:999px;padding:6px 14px;font-size:13px;font-weight:700;white-space:nowrap}
+.vf .flash{position:absolute;inset:0;background:#fff;z-index:6;pointer-events:none;animation:fl .35s ease-out forwards}@keyframes fl{from{opacity:.85}to{opacity:0}}
 .live.ok{background:var(--acc);color:var(--accink)}
 .msg{position:absolute;left:12px;right:12px;bottom:12px;z-index:4;background:#000d;color:#fff;border-radius:14px;padding:12px 14px;font-size:15px}
 .msg b{display:block}
@@ -383,7 +384,7 @@ const okData=u=>typeof u==='string'&&u.startsWith('data:image/');
 const str=(v,m=80)=>v==null?'':String(v).slice(0,m);
 const num=v=>{const n=Number(v);return isFinite(n)&&n>0?n:null};
 const nameOf=c=>[c.make,c.model].filter(Boolean).join(' ');
-let canImg=false,cars=[],page=0,selecting=false,sel=new Set(),pending=null,lastBlob=null,lastThumb='',stream=null,noLive=false,sample=null,busy=false,results=[],sheetCar=null,webImgs=true;
+let canImg=false,cars=[],page=0,selecting=false,sel=new Set(),pending=null,lastBlob=null,lastFull=null,lastThumb='',stream=null,noLive=false,sample=null,busy=false,results=[],sheetCar=null,webImgs=true;
 
 function toast(t){const e=$('toast');e.textContent=t;e.classList.remove('hide');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.add('hide'),2800)}
 function norm(r){return{make:str(r.make),model:str(r.model),year:str(r.year,20),trim:str(r.trim),body:BODIES.includes(String(r.body).toLowerCase())?String(r.body).toLowerCase():'sedan',
@@ -498,7 +499,7 @@ async function failFrom(r){let j={};try{j=await r.json()}catch(_){}lastServerMsg
 async function ask(kind,arg){
  if(IN_CLAUDE){if(!sample||(kind==='scan'&&!canImg))throw{code:'no_ai'};return kind==='scan'?sample.json(SCAN(arg.hint),{images:[arg.blob]}):kind==='car'?sample.json(CAR(arg.car)):sample.json(SEARCH(arg.q,arg.exclude||[]))}
  if(!BASE)throw{code:'no_worker'};
- const body=kind==='scan'?{mode:'scan',image:await b64(arg.blob),hint:arg.hint||''}:kind==='car'?{mode:'car',car:arg.car}:{mode:'search',query:arg.q,exclude:arg.exclude||[]};
+ const body=kind==='scan'?{mode:'scan',image:await b64(arg.blob),...(arg.full?{full:await b64(arg.full)}:{}),hint:arg.hint||''}:kind==='car'?{mode:'car',car:arg.car}:{mode:'search',query:arg.q,exclude:arg.exclude||[]};
  const r=await fetch(BASE+'/',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
  if(!r.ok)throw await failFrom(r);
  return r.json();
@@ -602,12 +603,18 @@ async function carIn(src,w,h){
  if(!det)return null;
  try{const p=(await det.detect(src,6,.35)).filter(x=>VEH.has(x.class));
   return p.some(x=>x.bbox[2]*x.bbox[3]>=.03*w*h)}catch(_){return null}}
-async function liveLoop(){
- clearTimeout(liveT);const L=$('live');
- if(!stream||tab!=='cam'){L.classList.add('hide');return}
- if(det&&!busy&&video.videoWidth){const ok=await carIn(video,video.videoWidth,video.videoHeight);
-  if(ok!==null){L.textContent=ok?'Car in view':'Looking for a car…';L.classList.toggle('ok',ok);L.classList.remove('hide')}}
- liveT=setTimeout(liveLoop,900)}
+// Biggest vehicle in the picture as [x,y,w,h], or null.
+async function carBox(src){if(!det)return null;try{const p=(await det.detect(src,6,.3)).filter(x=>VEH.has(x.class));
+ if(!p.length)return null;return p.sort((a,b)=>b.bbox[2]*b.bbox[3]-a.bbox[2]*a.bbox[3])[0].bbox}catch(_){return null}}
+// Zoom in on the car (with room around it) so the AI sees more detail on far-away cars.
+function cropCar(src,w,h,box,bw){const k=w/bw;let [x,y,cw,ch]=box.map(v=>v*k);
+ if(cw*ch>.5*w*h)return null;const m=.25;x-=cw*m;y-=ch*m;cw*=1+2*m;ch*=1+2*m;
+ const minW=w*.4,minH=h*.4;if(cw<minW){x-=(minW-cw)/2;cw=minW}if(ch<minH){y-=(minH-ch)/2;ch=minH}
+ x=Math.max(0,x);y=Math.max(0,y);cw=Math.min(cw,w-x);ch=Math.min(ch,h-y);
+ const s=Math.min(1,1024/Math.max(cw,ch)),c=document.createElement('canvas');c.width=Math.round(cw*s);c.height=Math.round(ch*s);
+ c.getContext('2d').drawImage(src,x,y,cw,ch,0,0,c.width,c.height);return c}
+// Nothing happens while you aim: Cardex only scans when you tap the shutter.
+function liveLoop(){clearTimeout(liveT);$('live').classList.add('hide')}
 
 /* ---------- phones only: catching works in the phone app, not on computers ---------- */
 const isPhone=(()=>{const ua=navigator.userAgent;
@@ -639,11 +646,17 @@ $('startCam').onclick=()=>{noLive=false;startCam()};
 function canvasFrom(src,w,h,max){const s=Math.min(1,max/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*s);c.height=Math.round(h*s);c.getContext('2d').drawImage(src,0,0,c.width,c.height);return c}
 async function useFrame(src,w,h){
  locP=getLoc();
- const big=canvasFrom(src,w,h,1024);lastBlob=await new Promise(r=>big.toBlob(r,'image/jpeg',.86));
+ {const f=document.createElement('i');f.className='flash';$('vf').appendChild(f);setTimeout(()=>f.remove(),400);navigator.vibrate?.(15)}
+ // Freeze this exact moment (the live video keeps moving while we work), at high resolution for zooming in.
+ {const snap=canvasFrom(src,w,h,2048);src=snap;w=snap.width;h=snap.height}
+ const big=canvasFrom(src,w,h,1024);lastBlob=await new Promise(r=>big.toBlob(r,'image/jpeg',.86));lastFull=null;
  lastThumb=canvasFrom(src,w,h,800).toDataURL('image/jpeg',.68);
  $('shot').src=big.toDataURL('image/jpeg',.8);$('shot').classList.remove('hide');$('idle').classList.add('hide');$('live').classList.add('hide');
- if(!IN_CLAUDE){busy=true;$('vf').classList.add('busy');await loadDet();const ok=await carIn(big,big.width,big.height);busy=false;$('vf').classList.remove('busy');
-  /* The on-phone check can miss real cars (close-ups, odd angles), so the AI makes the final call. */}
+ if(!IN_CLAUDE){busy=true;$('vf').classList.add('busy');await loadDet();
+  /* The on-phone check can miss real cars (close-ups, odd angles), so the AI makes the final call. */
+  const box=await carBox(big);const crop=box&&cropCar(src,w,h,box,big.width);
+  if(crop){lastFull=lastBlob;lastBlob=await new Promise(r=>crop.toBlob(r,'image/jpeg',.88))}
+  busy=false;$('vf').classList.remove('busy')}
  scan('')}
 $('shutter').onclick=async()=>{
  if(!isPhone)return;
@@ -666,11 +679,11 @@ $('camIn').addEventListener('change',async e=>{
  if(f.lastModified&&Date.now()-f.lastModified>5*60e3){showMsg('Take a fresh photo','Only photos you take right now count, not ones from your gallery.');return}
  const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{useFrame(im,im.naturalWidth,im.naturalHeight);URL.revokeObjectURL(u)};im.onerror=()=>showMsg('Couldn’t read that photo','Try again.');im.src=u});
 function showMsg(t,d){const m=$('msg');m.innerHTML='<b></b><span></span>';m.querySelector('b').textContent=t;m.querySelector('span').textContent=d;m.classList.remove('hide')}
-function clearShot(){$('shot').classList.add('hide');$('vf').classList.remove('busy');if(!stream)$('idle').classList.remove('hide');pending=null;lastBlob=null}
+function clearShot(){$('shot').classList.add('hide');$('vf').classList.remove('busy');if(!stream)$('idle').classList.remove('hide');pending=null;lastBlob=null;lastFull=null}
 async function scan(hint){
  if(!lastBlob)return;busy=true;$('shutter').disabled=true;$('vf').classList.add('busy');$('msg').classList.add('hide');
  try{
-  const r=await ask('scan',{blob:lastBlob,hint});
+  const r=await ask('scan',{blob:lastBlob,full:lastFull,hint});
   if(!r||typeof r!=='object')throw{code:'invalid_json'};
   if(r.is_car===false){if($('sheet').open)$('sheet').close();clearShot();
    const T={toy:'That looks like a toy',screen:'That’s a photo of a screen',print:'That’s a printed picture',render:'That’s not a real photo',illustration:'That’s a drawing, not a real car',drawing:'That’s a drawing, not a real car',none:'No car spotted'};
