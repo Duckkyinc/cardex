@@ -185,7 +185,14 @@ dl.spec dt{color:var(--mute)}dl.spec dd{margin:0;font-weight:600}
 .loctog i::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;transition:transform .15s}
 .loctog input:checked+i{background:var(--acc)}.loctog input:checked+i::after{transform:translateX(20px)}
 .loctog input:focus-visible+i{outline:3px solid var(--acctxt);outline-offset:2px}
-#map{height:calc(100dvh - 200px - var(--top) - var(--bot));min-height:320px;border-radius:18px;overflow:hidden;border:1px solid var(--line);background:var(--panel);z-index:0}
+#map{position:relative;height:calc(100dvh - 200px - var(--top) - var(--bot));min-height:320px;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:radial-gradient(circle at 50% 45%,#0f1830 0,#05070b 70%);z-index:0}
+#map .ctl{position:absolute;top:12px;right:12px;z-index:3;display:flex;flex-direction:column;border-radius:10px;overflow:hidden;box-shadow:0 2px 10px #0006}
+#map .ctl button{width:42px;height:42px;background:var(--panel);color:var(--ink);display:grid;place-items:center}
+#map .maplibregl-popup-content{background:var(--panel);color:var(--ink);border-radius:14px;padding:10px 12px;box-shadow:0 6px 24px #0006;font:14px/1.4 Archivo,system-ui,sans-serif}
+#map .maplibregl-popup-content b{display:block;font-size:15px}
+#map .maplibregl-popup-anchor-bottom .maplibregl-popup-tip{border-top-color:var(--panel)}#map .maplibregl-popup-anchor-top .maplibregl-popup-tip{border-bottom-color:var(--panel)}
+#map .maplibregl-popup-anchor-left .maplibregl-popup-tip{border-right-color:var(--panel)}#map .maplibregl-popup-anchor-right .maplibregl-popup-tip{border-left-color:var(--panel)}
+.maplibregl-ctrl-attrib{background:#0d1014cc!important;color:var(--mute)}.maplibregl-ctrl-attrib a{color:var(--mute)}.maplibregl-ctrl-attrib-button{filter:invert(1)}
 .pin{position:relative;width:46px;height:56px;filter:drop-shadow(0 3px 4px #0005)}
 .pin::after{content:"";position:absolute;left:50%;bottom:2px;width:14px;height:14px;background:var(--rb,var(--rc));transform:translateX(-50%) rotate(45deg);border-radius:0 0 3px 0}
 .pin-in{position:absolute;left:0;top:0;width:46px;height:46px;border-radius:50%;background:var(--rb,var(--rc));padding:3px;z-index:1}
@@ -207,8 +214,8 @@ dl.spec dt{color:var(--mute)}dl.spec dd{margin:0;font-weight:600}
 .me{width:18px;height:18px;border-radius:50%;background:#2f7cf6;border:3px solid #fff;box-shadow:0 0 0 8px #2f7cf633}
 .leaflet-popup-content{margin:10px 12px;font:14px/1.4 Archivo,system-ui,sans-serif}
 .leaflet-popup-content b{display:block;font-size:15px}
-.pop-rm{background:transparent!important;color:#ff8a7a!important;border:1.5px solid #ff8a7a55!important;margin-top:6px!important}
-.pop-btn{margin-top:8px;min-height:36px;padding:0 14px;border-radius:10px;background:var(--acc);color:var(--accink);font-weight:700;width:100%}
+.pop-rm{background:transparent!important;color:#ff8a7a!important;border:0!important;margin-top:2px!important}
+.pop-btn{margin-top:8px;min-height:38px;padding:0 14px;border-radius:10px;background:var(--acc);color:#fff;font-weight:700;width:100%}
 .myshot{position:relative;display:block;width:100%;aspect-ratio:4/3;border-radius:16px;overflow:hidden;background:var(--vf);padding:0}
 .myshot img{width:100%;height:100%;object-fit:cover;display:block}
 .myshot .tag{position:absolute;left:10px;bottom:10px;background:#000a;color:#fff;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px}
@@ -748,7 +755,7 @@ async function autoCam(){if(!isPhone)return;try{const p=await navigator.permissi
 $('startCam').onclick=()=>{noLive=false;startCam()};
 // No pinch-zooming the app (iPhones ignore the page setting). The camera has its own pinch zoom.
 ['gesturestart','gesturechange'].forEach(ev=>document.addEventListener(ev,e=>e.preventDefault(),{passive:false}));
-document.addEventListener('touchmove',e=>{if(e.touches.length>1&&!e.target.closest?.('#vf,.leaflet-container'))e.preventDefault()},{passive:false});
+document.addEventListener('touchmove',e=>{if(e.touches.length>1&&!e.target.closest?.('#vf,.maplibregl-map,#map'))e.preventDefault()},{passive:false});
 // Get the car-finder add-on ready in the background so far-away cars can be zoomed in on from the first photo.
 if(isPhone&&!IN_CLAUDE)addEventListener('load',()=>setTimeout(()=>loadDet(),2500));
 /* ---------- zoom: pinch the viewfinder or tap the 1× button ---------- */
@@ -1217,49 +1224,65 @@ $('locOn').addEventListener('change',()=>{
 if(locOn)$('locSub').textContent='On. Only you can see your map.';
 $('mapTab').classList.toggle('hide',!canMap);
 function loadCss(href){return new Promise(ok=>{const l=document.createElement('link');l.rel='stylesheet';l.href=href;l.onload=ok;l.onerror=ok;document.head.appendChild(l)})}
-let leafP=null;
-function loadLeaflet(){return leafP||(leafP=(async()=>{await Promise.all([loadCss('https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'),loadScript('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js')]);
- await loadScript('https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js').catch(()=>{})})())}
+let glP=null,mapMarkers=[],spin=true;
+// 3D globe map (MapLibre, free, no key) with dark OpenStreetMap tiles.
+function loadGlobe(){return glP||(glP=Promise.all([loadCss('https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css'),loadScript('https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js')]))}
 async function showMap(){
- try{await loadLeaflet()}catch(_){$('mapNote').textContent='The map couldn’t load. Check your connection.';return}
- const L=W.L,dark=true;
- if(!map){map=L.map('map',{zoomControl:false,attributionControl:true}).setView([39.5,-98.35],3);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,className:dark?'tiles-dark':'tiles-light',
-   attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
-  L.control.zoom({position:'bottomright'}).addTo(map);
-  const Ctl=L.Control.extend({options:{position:'topright'},onAdd(){const d=L.DomUtil.create('div','ctl leaflet-bar');
-   d.innerHTML='<button type="button" id="mFit" aria-label="Show all catches"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><button type="button" id="mMe" aria-label="Show my location"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>';
-   L.DomEvent.disableClickPropagation(d);return d}});
-  new Ctl().addTo(map);
-  $('mFit').onclick=()=>fitPins(true);
-  let meMarker=null;
-  $('mMe').onclick=()=>navigator.geolocation.getCurrentPosition(p=>{const ll=[p.coords.latitude,p.coords.longitude];
-   if(meMarker)meMarker.setLatLng(ll);else meMarker=L.marker(ll,{icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[18,18]}),interactive:false,zIndexOffset:-100}).addTo(map);
-   map.flyTo(ll,15,{duration:.8})},()=>toast('Location is blocked. Allow it in your browser settings.'),{enableHighAccuracy:true,timeout:10000});
-  mapLayer=(L.markerClusterGroup?L.markerClusterGroup({showCoverageOnHover:false,maxClusterRadius:48,spiderfyDistanceMultiplier:1.6,
-   iconCreateFunction:cl=>L.divIcon({html:`<div class="clu">${cl.getChildCount()}</div>`,className:'',iconSize:[48,48]})}):L.layerGroup()).addTo(map)}
- setTimeout(()=>map.invalidateSize(),50);drawPins()}
+ try{await loadGlobe();if(!W.maplibregl)throw 0}catch(_){$('mapNote').textContent='The map couldn’t load. Check your connection.';return}
+ const ML=W.maplibregl;
+ if(!map){
+  const last=[...cars].filter(c=>c.loc).sort((a,b)=>(b.ts||0)-(a.ts||0))[0];
+  map=new ML.Map({container:'map',attributionControl:false,center:last?[last.loc.lng,last.loc.lat]:[-98.35,39.5],zoom:1.6,maxZoom:18.5,renderWorldCopies:false,
+   style:{version:8,projection:{type:'globe'},
+    sources:{osm:{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,maxzoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}},
+    layers:[{id:'bg',type:'background',paint:{'background-color':'#0d1014'}},
+     {id:'osm',type:'raster',source:'osm',paint:{'raster-saturation':-1,'raster-brightness-min':.92,'raster-brightness-max':.06,'raster-contrast':.12,'raster-fade-duration':150}}],
+    sky:{'atmosphere-blend':['interpolate',['linear'],['zoom'],0,1,5,1,7,0],'sky-color':'#1f3fae','horizon-color':'#2f5bd8','fog-color':'#0d1014','sky-horizon-blend':.6,'horizon-fog-blend':.6}}});
+  map.addControl(new ML.AttributionControl({compact:true}),'bottom-right');
+  const ctl=document.createElement('div');ctl.className='ctl';
+  ctl.innerHTML='<button type="button" id="mFit" aria-label="Show all catches"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><button type="button" id="mMe" aria-label="Show my location"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button><button type="button" id="mGlobe" aria-label="Whole globe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg></button>';
+  $('map').appendChild(ctl);
+  $('mFit').onclick=()=>{spin=false;fitPins(true)};
+  $('mGlobe').onclick=()=>{spin=false;map.flyTo({zoom:1.6,pitch:0,bearing:0,duration:1200})};
+  let me=null;
+  $('mMe').onclick=()=>{spin=false;navigator.geolocation.getCurrentPosition(p=>{const ll=[p.coords.longitude,p.coords.latitude];
+   if(!me){const d=document.createElement('div');d.className='me';me=new ML.Marker({element:d}).setLngLat(ll).addTo(map)}else me.setLngLat(ll);
+   map.flyTo({center:ll,zoom:15,duration:1600})},()=>toast('Location is blocked. Allow it in your browser settings.'),{enableHighAccuracy:true,timeout:10000})};
+  // slow spin until you touch the globe
+  ['mousedown','touchstart','wheel','dragstart'].forEach(ev=>map.on(ev,()=>{spin=false}));
+  const turn=()=>{if(!spin||tab!=='map'||map.getZoom()>3)return;const c=map.getCenter();c.lng-=1.2;map.easeTo({center:c,duration:1000,easing:t=>t})};
+  map.on('moveend',turn);map.on('move',occlude);map.on('load',()=>{drawPins();setTimeout(turn,600)});
+ }else{map.resize();drawPins()}}
+// Hide pins that are on the far side of the globe.
+function occlude(){if(!map)return;const c=map.getCenter(),R=Math.PI/180,la1=c.lat*R,lo1=c.lng*R;
+ mapMarkers.forEach(m=>{const p=m.getLngLat(),la2=p.lat*R,d=Math.acos(Math.min(1,Math.sin(la1)*Math.sin(la2)+Math.cos(la1)*Math.cos(la2)*Math.cos(p.lng*R-lo1)))/R;
+  m.getElement().style.visibility=d<80?'':'hidden'})}
 let pins=[];
-function fitPins(fly){if(!map||!pins.length)return;const b=W.L.latLngBounds(pins.map(c=>[c.loc.lat,c.loc.lng])).pad(.3);fly?map.flyToBounds(b,{maxZoom:15,duration:.8}):map.fitBounds(b,{maxZoom:15})}
+function fitPins(fly){if(!map||!pins.length)return;
+ if(pins.length===1){map.flyTo({center:[pins[0].loc.lng,pins[0].loc.lat],zoom:14,duration:fly?1600:0});return}
+ const b=new W.maplibregl.LngLatBounds();pins.forEach(c=>b.extend([c.loc.lng,c.loc.lat]));
+ map.fitBounds(b,{padding:70,maxZoom:15,duration:fly?1600:0})}
 function drawPins(){
- if(!map)return;const L=W.L;mapLayer.clearLayers();
+ if(!map||!W.maplibregl)return;mapMarkers.forEach(m=>m.remove());mapMarkers=[];
  const pinned=cars.filter(c=>c.loc&&isFinite(c.loc.lat)&&isFinite(c.loc.lng));
  const css=getComputedStyle(document.documentElement);
  pinned.forEach(c=>{const r=rarOf(c),col=css.getPropertyValue('--'+r).trim()||'#8a8f98';
   const face=okImg(c.img)?`<img src="${esc(c.img)}" alt="">`:art(c);
-  const icon=L.divIcon({className:'',html:`<div class="pin${r==='divine'?' holo':''}" style="--rc:${esc(col)};--rb:var(--${r}-bg)"><div class="pin-in"><div>${face}</div></div></div>`,iconSize:[46,56],iconAnchor:[23,54],popupAnchor:[0,-50]});
+  const el=document.createElement('div');el.innerHTML=`<div class="pin${r==='divine'?' holo':''}" style="--rc:${esc(col)};--rb:var(--${r}-bg)" title="${esc(nameOf(c))}"><div class="pin-in"><div>${face}</div></div></div>`;
   const box=document.createElement('div');box.className='pop-car';box.innerHTML=cover(c);
   const b=document.createElement('b');b.textContent=nameOf(c);const y=document.createElement('span');y.textContent=[c.year,r[0].toUpperCase()+r.slice(1),short(c.value)].filter(Boolean).join(' · ');
-  const btn=document.createElement('button');btn.className='pop-btn';btn.textContent='View car';btn.onclick=()=>{map.closePopup();openSheet(c,'col')};
+  const pop=new W.maplibregl.Popup({closeButton:false,offset:[0,-52],maxWidth:'230px'}).setDOMContent(box);
+  const btn=document.createElement('button');btn.className='pop-btn';btn.textContent='View car';btn.onclick=()=>{pop.remove();openSheet(c,'col')};
   // Remove just the pin (the car stays in the collection). Tap twice to confirm.
   const rm=document.createElement('button');rm.className='pop-btn pop-rm';rm.textContent='Remove pin';
   rm.onclick=async()=>{if(!rm.dataset.arm){rm.dataset.arm=1;rm.textContent='Tap again to remove';return}
-   rm.disabled=true;const {loc,...rest}=c;try{await save(rest);map.closePopup();toast('Pin removed');drawPins()}catch(_){rm.disabled=false;rm.textContent='Couldn’t remove. Try again'}};
+   rm.disabled=true;const {loc,...rest}=c;try{await save(rest);pop.remove();toast('Pin removed');drawPins()}catch(_){rm.disabled=false;rm.textContent='Couldn’t remove. Try again'}};
   box.append(b,y,btn,rm);
-  L.marker([c.loc.lat,c.loc.lng],{icon,title:nameOf(c)}).bindPopup(box,{closeButton:false}).addTo(mapLayer)});
- pins=pinned;fitPins(false);
+  el.addEventListener('click',()=>{spin=false});
+  mapMarkers.push(new W.maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat([c.loc.lng,c.loc.lat]).setPopup(pop).addTo(map))});
+ pins=pinned;occlude();
  $('mapCount').textContent=pinned.length?pinned.length+' pinned':'';
- $('mapNote').textContent=pinned.length?`${pinned.length} of ${cars.length} catches have a location. Only you can see this map.`:
+ $('mapNote').textContent=pinned.length?`${pinned.length} of ${cars.length} catches have a location. Spin the globe and tap a pin. Only you can see this map.`:
   'No pinned catches yet. Turn on “Save catch location” in the Camera tab, then go catch some cars.'}
 
 /* ---------- install as an app (Android prompt, iPhone instructions) ---------- */
