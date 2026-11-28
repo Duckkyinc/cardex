@@ -25,11 +25,13 @@ const RULES = `Field rules: fill every field with real facts for THIS car, never
 const SCAN = (h, again, dark) => `You are the recognition engine of Cardex, a game where people collect cars by photographing real ones in person.
 Step 1, anti-cheat. Is this a photo taken in person of a REAL, FULL-SIZE vehicle?
 Reject it ONLY with clear evidence that it is: a drawing, cartoon, render, video-game or AI image; a toy, die-cast, scale model, LEGO or RC car (tiny next to fingers, tables, carpet, shelves, packaging); or a photo of a screen, TV, phone, printed photo, poster or magazine (pixel grid, moire, bezels, paper edges); or there is no vehicle at all.
-Real cars photographed on the street, in parking lots, driveways, dealerships or car shows ARE real, even if far away, partly cut off, at night, blurry, dirty, behind a window or covered in reflections. Never reject a car just because the photo is poor.
+Screens get extra care, because players try to photograph car pictures on monitors, laptops, TVs, phones and tablets. Signs of a screen: moiré or rainbow banding, a visible pixel grid or scan lines, a rectangular glowing display with a bezel, frame or stand, browser bars, buttons, captions, watermarks or other on-screen text, glare on glass, the whole picture looking like a professional press or catalogue photo, or the colours glowing from behind. If you see any of these, it is a screen.
+Real cars photographed on the street, in parking lots, driveways, dealerships or car shows ARE real, even if far away, partly cut off, at night, blurry, dirty, behind a window or covered in reflections. Never reject a real car just because the photo is poor.
 If rejected reply ONLY: {"is_car":false,"kind":"toy|screen|print|render|none","reason":"short friendly reason"}
 Step 2. Identify the main car (the largest or closest one). Use every clue: badges and any readable lettering, grille shape, headlight and taillight design, wheels, body lines and proportions. Always give your best guess for make and model, even if only part of the car shows (use confidence "low" when unsure). Pick the generation whose design matches, then the most likely year in it, and the trim if badges show it.
 If the photo is dark or the car is far away, rely on the silhouette, roofline, proportions, wheel arches and the exact shape of the headlights and taillights (light signatures are very distinctive at night). Don't guess a common car just because details are hard to see.${dark ? `\nThis photo was taken in low light and brightened, so colours may look washed out or noisy: judge the paint colour carefully.` : ''}${again ? `\nA first look was unsure. Look again very carefully at every detail before answering.` : ''}${h ? `\nThe player says this car is: "${h.slice(0, 120)}". Trust that unless the photo clearly contradicts it.` : ''}
-Reply ONLY one JSON object in this shape: {"is_car":true,"confidence":"high|medium|low",${FIELDS.slice(1)}
+Reply ONLY one JSON object in this shape: {"screen_or_print":false,"toy":false,"is_car":true,"confidence":"high|medium|low",${FIELDS.slice(1)}
+(screen_or_print and toy must be your honest answer to step 1; if either is true, reply with the rejection object instead.)
 ${RULES}`;
 // Search lists use a light shape (fast); full specs load when a car is opened (mode "car").
 const LIST_FIELDS = `{"make":string,"model":string,"year":string,"trim":string,"body":"sedan|coupe|hatchback|suv|truck|van|convertible|supercar|wagon","paint":"#rrggbb","value":number,"msrpNew":number,"wiki":string}`;
@@ -271,6 +273,10 @@ async function handle(request, env, ctx) {
     try { data = JSON.parse(m ? m[0] : text); }
     catch { data = isSearch ? salvageResults(text) : salvageObject(text); }
     if (!data) return reply({ error: 'could not parse model reply', detail: String(text || '').slice(0, 300) }, 502);
+    // Anti-cheat: if the AI says it's a screen, print or toy, it's rejected even if it also named a car.
+    if (image && !isSearch && !isCar && data && data.is_car !== false && (data.screen_or_print === true || data.toy === true)) {
+      data = { is_car: false, kind: data.toy === true ? 'toy' : 'screen', reason: data.toy === true ? 'That looks like a toy or model car.' : 'That looks like a photo of a screen or a printed picture.' };
+    }
     // Scans: if the AI saw no car or wasn't sure, take a second look (at the full photo when we have it).
     // Toys, screens and prints are not retried, so the anti-cheat stays strict.
     if (image && !isSearch && !isCar) {
@@ -281,7 +287,8 @@ async function handle(request, env, ctx) {
           const m2 = String(t2 || '').match(/\{[\s\S]*\}/);
           let d2; try { d2 = JSON.parse(m2 ? m2[0] : t2); } catch { d2 = salvageObject(t2); }
           const rank = d => !d ? -1 : d.is_car === false ? 0 : !(d.make && d.model) ? 1 : ({ low: 2, medium: 3, high: 4 })[d.confidence] || 2;
-          if (d2 && !(d2.is_car === false && d2.kind && d2.kind !== 'none') && rank(d2) > rank(data)) data = d2;
+          if (d2 && (d2.screen_or_print === true || d2.toy === true)) data = { is_car: false, kind: d2.toy === true ? 'toy' : 'screen', reason: d2.toy === true ? 'That looks like a toy or model car.' : 'That looks like a photo of a screen or a printed picture.' };
+          else if (d2 && !(d2.is_car === false && d2.kind && d2.kind !== 'none') && rank(d2) > rank(data)) data = d2;
         } catch (_) { /* keep the first answer */ }
       }
     }
