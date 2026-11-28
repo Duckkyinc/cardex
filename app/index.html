@@ -774,6 +774,21 @@ async function scan(hint){
 function specRows(c){return[['Body',c.body],['Engine',c.engine],['Power',c.hp?c.hp+' hp':''],['Drivetrain',c.drivetrain],['Top speed',c.topSpeed?c.topSpeed+' mph':''],['0–60 mph',c.zeroTo60?c.zeroTo60+' s':''],['Made in',c.origin]]
  .filter(r=>r[1]).map(r=>`<dt>${esc(r[0])}</dt><dd style="text-transform:${r[0]==='Body'?'capitalize':'none'}">${esc(r[1])}</dd>`).join('')}
 function tierNote(r){return{common:'Common: worth under $20k',uncommon:'Uncommon: worth $20k–$50k',rare:'Rare: worth $50k–$150k',epic:'Epic: worth $150k–$1M',legendary:'Legendary: worth $1M–$5M',mythic:'Mythic: worth $5M–$10M',divine:'Divine: worth $10M or more'}[r]}
+// Same car already caught? Same make and model, within a few model years (scans can guess the year a little differently).
+const nk=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+// Colour family, so "navy" = "dark blue" and "silver" = "grey" (the AI can name the same paint either way).
+const CFAM=[['red','red|maroon|burgundy|crimson|scarlet|cherry|wine'],['orange','orange|copper'],['yellow','yellow|lime'],['gold','gold|champagne'],['green','green|olive|teal|emerald|mint'],
+ ['blue','blue|navy|cyan|azure|turquoise|aqua|cobalt'],['purple','purple|violet|plum|magenta|pink'],['brown','brown|beige|tan|bronze|khaki|sand|cream'],
+ ['black','black|onyx|ebony'],['white','white|pearl|ivory'],['grey','grey|gray|silver|charcoal|gunmetal|graphite|titanium|slate']];
+function colorFam(c){const n=String(c.color||'').toLowerCase();for(const [f,re] of CFAM)if(new RegExp(re).test(n))return f;
+ const h=/^#?([0-9a-f]{6})$/i.exec(String(c.paint||''));if(!h||c.paint==='#8a8f98')return'';
+ const v=parseInt(h[1],16),r=(v>>16&255)/255,g=(v>>8&255)/255,b=(v&255)/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2,sat=mx===mn?0:(mx-mn)/(l>.5?2-mx-mn:mx+mn);
+ if(sat<.18)return l<.2?'black':l>.82?'white':'grey';
+ let hue=mx===r?((g-b)/(mx-mn))%6:mx===g?(b-r)/(mx-mn)+2:(r-g)/(mx-mn)+4;hue=(hue*60+360)%360;
+ return hue<15||hue>=345?'red':hue<40?'orange':hue<70?'yellow':hue<165?'green':hue<255?'blue':'purple'}
+function dupOf(c){const mk=nk(c.make),md=nk(c.model),y=parseInt(c.year)||0,cf=colorFam(c);if(!mk||!md)return null;
+ return cars.find(x=>{if(nk(x.make)!==mk||nk(x.model)!==md)return false;const xy=parseInt(x.year)||0;if(y&&xy&&Math.abs(xy-y)>3)return false;
+  const xf=colorFam(x);return !cf||!xf||cf===xf})||null} // a different colour counts as a new catch
 function owns(c){const k=nameOf(c).toLowerCase();return cars.some(x=>nameOf(x).toLowerCase()===k)}
 const fullCache=new Map();
 async function loadFull(c){
@@ -799,10 +814,11 @@ function openSheet(c,mode){
  $('hFact').textContent=c.fact||'';$('hFact').classList.toggle('hide',!c.fact);
  const mine=false;$('hMine').classList.toggle('hide',true);
  if(mine){$('hMineImg').src=c.photo;$('hMineTxt').textContent='Your catch'+(c.ts?', '+new Date(c.ts).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}):'')+(c.loc?' · pinned on your map':'')}
- $('hNote').textContent=mode==='scan'&&c.confidence?`Match confidence: ${c.confidence}`:mode==='search'&&owns(c)?'✓ Already in your collection':'';
+ const dup=mode==='scan'?dupOf(c):null;
+ $('hNote').textContent=dup?`✓ Already in your garage${dup.ts?' (caught '+new Date(dup.ts).toLocaleDateString(undefined,{month:'short',day:'numeric'})+')':''}. Catch it in a different color to add another.`:mode==='scan'&&c.confidence?`Match confidence: ${c.confidence}`:mode==='search'&&owns(c)?'✓ Already in your collection':'';
  $('fix').classList.toggle('hide',mode!=='scan');$('fixIn').value='';
  const A=$('hActs');
- if(mode==='scan')A.innerHTML='<button class="btn g" data-a="discard">Discard</button><button class="btn y" data-a="add">Add to collection</button>';
+ if(mode==='scan')A.innerHTML=dup?'<button class="btn g" data-a="discard">Discard</button><button class="btn y" data-a="viewdup">View in garage</button>':'<button class="btn g" data-a="discard">Discard</button><button class="btn y" data-a="add">Add to collection</button>';
  else if(mode==='col')A.innerHTML='<button class="btn r" data-a="del">Delete</button><button class="btn g" data-a="versions">All versions</button><button class="btn y" data-a="close">Close</button>';
  else A.innerHTML='<button class="btn g" data-a="versions">See all versions</button><button class="btn y" data-a="close">Close</button>';
  A.dataset.mode=mode;if(!$('sheet').open)$('sheet').showModal();$('sheet').scrollTop=0;
@@ -813,6 +829,8 @@ $('hActs').addEventListener('click',async e=>{const b=e.target.closest('button')
   if(!$('prof').classList.contains('hide'))$('profBack').click();
   $('sq').value=`${c.make} ${baseModel(c)||c.model}`.trim();runSearch()}
  if(a==='discard'){$('sheet').close();clearShot()}
+ if(a==='viewdup'&&pending){const d=dupOf(pending);$('sheet').close();clearShot();if(d){go('col');openSheet(d,'col')}return}
+ if(a==='add'&&pending&&dupOf(pending)){toast('Already in your garage');return}
  if(a==='add'&&pending){b.disabled=true;const loc=locP?await locP:null;const c={...pending,id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),photo:lastThumb,ts:Date.now(),...(loc?{loc}:{})};
   try{await save(c);$('sheet').close();clearShot();toast(`Caught! ${nameOf(c)} added`)}catch(_){toast('Couldn’t save. Try again.');b.disabled=false}}
  if(a==='del'){if(!b.dataset.arm){b.dataset.arm=1;b.textContent='Tap to confirm';return}
