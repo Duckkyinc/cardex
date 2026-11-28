@@ -95,6 +95,7 @@ dialog#sheet{max-height:92dvh;overflow:hidden;overscroll-behavior:contain}
 .vf:has(.msg:not(.hide)) .zoomb,.vf:has(.msg:not(.hide)) .flashb,.vf:has(.msg:not(.hide)) .darkhint{display:none}.msg{z-index:6}
 .yrpick{width:auto;min-height:32px;height:32px;margin-top:6px;font-size:14px!important;padding:0 30px 0 10px;border-radius:8px}
 .msg .mrow{display:flex;gap:8px;margin-top:10px}.msg .mrow .btn{flex:1;min-height:40px;font-size:14px}
+.brandh{display:flex;align-items:center;gap:10px}.brandh img{width:40px;height:40px;border-radius:10px;flex:none}
 .live.ok{background:var(--acc);color:var(--accink)}
 .msg{position:absolute;left:12px;right:12px;bottom:12px;z-index:4;background:#000d;color:#fff;border-radius:14px;padding:12px 14px;font-size:15px}
 .msg b{display:block}
@@ -302,7 +303,7 @@ nav.tabs button[aria-current=page]::before{content:'';position:absolute;top:0;le
     <div class="acts" style="margin-top:14px;max-width:420px"><button class="btn g" data-go="col">My collection</button><button class="btn y" data-go="search">Search cars</button></div>
   </div>
   <div id="camUi">
-  <div class="vh"><h1>Cardex</h1><span class="note" id="camCount"></span></div>
+  <div class="vh"><h1 class="brandh"><img src="../icons/icon-192.png" alt="" width="40" height="40">Cardex</h1><span class="note" id="camCount"></span></div>
   <div class="inst hide" id="inst"><img src="../icons/icon-192.png" alt="" width="44" height="44"><span><b>Get the Cardex app</b><small>Add it to your home screen</small></span><button class="btn y" id="instGo">Install</button><button class="x" id="instX" aria-label="Not now">✕</button></div>
   <div class="vf" id="vf">
     <i class="br a"></i><i class="br b"></i><i class="br c"></i><i class="br d"></i>
