@@ -218,6 +218,7 @@ dialog.viewer{max-width:none;max-height:none;width:100vw;height:100dvh;margin:0;
 dialog.viewer[open]{display:grid;place-items:center}
 dialog.viewer::backdrop{background:#000}
 .viewer img{max-width:100%;max-height:100%;object-fit:contain;touch-action:pinch-zoom}
+.vsave{position:absolute;top:calc(12px + var(--top));left:12px;height:44px;padding:0 16px;border-radius:22px;background:#ffffff26;color:#fff;font-weight:700;font-size:15px}
 .vclose{position:absolute;top:calc(12px + var(--top));right:12px;width:44px;height:44px;border-radius:50%;background:#ffffff26;color:#fff;font-size:18px}
 .vcap{position:absolute;left:0;right:0;bottom:calc(16px + var(--bot));text-align:center;color:#fffc;font-size:14px;padding:0 16px}
 /* Divine: animated holographic shimmer */
@@ -388,7 +389,7 @@ dialog.viewer::backdrop{background:#000}
     <div class="acts"><button class="btn r" id="aOut">Log out</button><button class="btn y" id="aClose">Done</button></div>
   </div>
 </div></dialog>
-<dialog class="viewer" id="viewer" aria-label="Your photo"><img id="vImg" alt="Your photo"><button class="vclose" id="vClose" aria-label="Close">✕</button><div class="vcap" id="vCap"></div></dialog>
+<dialog class="viewer" id="viewer" aria-label="Your photo"><img id="vImg" alt="Your photo"><button class="vclose" id="vClose" aria-label="Close">✕</button><button class="vsave" id="vSave" type="button">Save photo</button><div class="vcap" id="vCap"></div></dialog>
 <dialog id="iosDlg"><div class="sh">
   <h3 style="font-size:24px">Install Cardex</h3>
   <ol class="steps">
@@ -856,6 +857,14 @@ async function makeShareCard(c){
  x.fillText([uname?'Caught by @'+uname:'Caught in Cardex',when].filter(Boolean).join(' · '),90,1258);
  x.textAlign='right';x.fillStyle=col==='#6b7280'?'#cbd5e1':col;x.fillText('duckkyinc.github.io/cardex',W-90,1258);x.textAlign='left';
  return new Promise(ok=>cv.toBlob(ok,'image/png'))}
+// Save to Photos. iPhones only allow this through the share menu ("Save Image"); other phones save the file directly.
+const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+async function saveImage(blob,name){const file=new File([blob],name,{type:blob.type||'image/png'});
+ if(isIOS&&navigator.canShare?.({files:[file]})){toast('Tap “Save Image” to add it to Photos');try{await navigator.share({files:[file]})}catch(e){if(e&&e.name!=='AbortError')throw e}return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('Saved to your phone')}
+async function saveCard(c,btn){const old=btn?.textContent;if(btn){btn.disabled=true;btn.textContent='Saving…'}
+ try{const blob=await makeShareCard(c);if(!blob)throw 0;await saveImage(blob,(nameOf(c)||'car').replace(/[^a-z0-9]+/gi,'-').toLowerCase()+'-cardex.png')}
+ catch(_){toast('Couldn’t save it. Try again.')}finally{if(btn){btn.disabled=false;btn.textContent=old}}}
 async function shareCard(c,btn){
  const old=btn?.textContent;if(btn){btn.disabled=true;btn.textContent='Making…'}
  try{const blob=await makeShareCard(c);if(!blob)throw 0;
@@ -946,14 +955,16 @@ function openSheet(c,mode){
  $('fix').classList.toggle('hide',true);$('fixLink').classList.toggle('hide',mode!=='scan');$('fixIn').value='';
  const A=$('hActs');
  if(mode==='scan')A.innerHTML=dup?'<button class="btn g" data-a="discard">Delete</button><button class="btn y" data-a="viewdup">View in garage</button>':'<button class="btn g" data-a="discard">Delete</button><button class="btn y" data-a="add">Add to collection</button>';
- else if(mode==='col')A.innerHTML='<button class="btn r" data-a="del">Delete</button><button class="btn g" data-a="versions">Versions</button><button class="btn y" data-a="share">Share card</button>';
+ else if(mode==='col')A.innerHTML='<button class="btn r" data-a="del">Delete</button><button class="btn g" data-a="versions">Versions</button><button class="btn g" data-a="save">Save</button><button class="btn y" data-a="share">Share</button>';
  else A.innerHTML='<button class="btn g" data-a="versions">See all versions</button><button class="btn y" data-a="close">Close</button>';
  A.dataset.mode=mode;if(!$('sheet').open)$('sheet').showModal();$('sheet').scrollTop=0;
  if(mode==='search'&&!(c.engine||c.hp||c.fact)){$('hSpec').innerHTML='<div><dt>Specs</dt><dd><span class="sload" style="display:inline-flex;margin:0"><i></i></span></dd></div>';$('hNote').textContent='Loading specs…';loadFull(c)}}
+$('vSave').onclick=async e=>{e.stopPropagation();const src=$('vImg').src;if(!src)return;try{const blob=await (await fetch(src)).blob();await saveImage(blob,(sheetCar?nameOf(sheetCar):'car').replace(/[^a-z0-9]+/gi,'-').toLowerCase()+'-photo.jpg')}catch(_){toast('Couldn’t save it. Try again.')}};
 $('fixLink').onclick=()=>{$('fix').classList.remove('hide');$('fixLink').classList.add('hide');$('fixIn').focus()};
 $('hActs').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
  if(a==='close')$('sheet').close();
  if(a==='share'&&sheetCar){shareCard(sheetCar,b);return}
+ if(a==='save'&&sheetCar){saveCard(sheetCar,b);return}
  if(a==='versions'&&sheetCar){const c=sheetCar;$('sheet').close();go('search');if(sMode!=='cars')sSeg('cars');
   if(!$('prof').classList.contains('hide'))$('profBack').click();
   $('sq').value=`${c.make} ${baseModel(c)||c.model}`.trim();runSearch()}
@@ -1030,7 +1041,7 @@ $('sugs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)
 $('sform').addEventListener('submit',e=>{e.preventDefault();sMode==='players'?findPlayers():runSearch()});
 $('sSeg').classList.toggle('hide',IN_CLAUDE||!BASE);
 let sCtl=0;
-let dbMode=false,dbAll=[],dbShown=0;
+let dbMode=false,dbAll=[],dbShown=0,dbInfo={make:'',base:false},dbBack='';
 const DB_PAGE=24;
 const tidy=n=>/^[A-Z0-9 -]{4,}$/.test(n)&&/[A-Z]{4}/.test(n)?n.toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase()):n;
 async function dbSearch(q){
@@ -1038,6 +1049,7 @@ async function dbSearch(q){
  try{const c=new AbortController(),t=setTimeout(()=>c.abort(),40000);
   const r=await fetch(BASE+'/db',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({query:q}),signal:c.signal}).then(r=>r.json()).finally(()=>clearTimeout(t));
   if(!r||!r.matched||!Array.isArray(r.results)||!r.results.length)return null;
+  dbInfo={make:String(r.make||''),base:!r.query};
   return r.results.map(m=>({make:String(m.make||''),model:tidy(String(m.model||'')),year:String(m.yearFrom&&m.yearTo?Math.round((m.yearFrom+m.yearTo)/2):m.yearTo||''),yearFrom:+m.yearFrom||0,yearTo:+m.yearTo||0,
    body:['suv','truck'].includes(m.body)?m.body:'sedan',paint:'#8a8f98',wiki:'',db:true,trim:''}))}catch(_){return null}}
 // Every model of the brand is kept in results, so sort and filters work on all of them; only DB_PAGE more are drawn at a time.
@@ -1052,7 +1064,7 @@ function setDbControls(on){
  // The database has no prices or body styles for every car, so those filters hide here.
  $('sPrice').classList.toggle('hide',on);$('sBody').classList.toggle('hide',on);
  [...$('sSort').options].forEach(o=>{if(/price|rare/i.test(o.value))o.hidden=on})}
-async function runSearch(){
+async function runSearch(keepBack){if(!keepBack)dbBack='';
  const q=$('sq').value.trim();if(!q)return;$('sq').blur();const me=++sCtl;
  $('sErr').classList.add('hide');$('sGrid').innerHTML='<p class="sload" id="sLoad" style="grid-column:1/-1"><i></i><span>Looking up cars…</span></p>'+Array(6).fill('<div class="sk"></div>').join('');
  const steps=['Looking up cars…','Finding every version…','Checking years and photos…','Almost there…'];let si=0;clearInterval(runSearch.t);
@@ -1107,7 +1119,8 @@ function streamFeed(me,startEmpty=true){
   async done(){await flush()}}}
 function finishResults(){const g=$('sGrid');if(viewActive()&&g.querySelector('.sk')){renderSearch(false);return}g.querySelectorAll('.sk').forEach(x=>x.remove());g.querySelector('#sMore')?.remove();
  if(dbMode){const left=(renderSearch.total||0)-dbShown;if(left>0)g.insertAdjacentHTML('beforeend',`<button class="btn g more" id="sMore" style="grid-column:1/-1">Show more (${left} more)</button>`);
-  if(!g.querySelector('.dbsrc'))g.insertAdjacentHTML('beforeend','<p class="note dbsrc" style="grid-column:1/-1;margin:4px 0 0">'+results.length+' versions, from classics to today. Tap a car for specs and price.</p>');return}
+  if(!g.querySelector('.dbsrc'))g.insertAdjacentHTML('beforeend','<p class="note dbsrc" style="grid-column:1/-1;margin:4px 0 0">'+(dbInfo.base?results.length+' models, from classics to today. Tap a model to see every version.':results.length+' versions. Tap one for specs and price.')+'</p>');
+  if(dbBack&&!g.querySelector('#dbBackBtn'))g.insertAdjacentHTML('afterbegin',`<button class="btn g" id="dbBackBtn" type="button" style="grid-column:1/-1;min-height:40px;justify-self:start">‹ All ${esc(dbInfo.make||'models')}</button>`);return}
  if(results.length>=8)g.insertAdjacentHTML('beforeend',`<button class="btn g more" id="sMore" style="grid-column:1/-1">Show more</button>`)}
 function drawResults(loading){renderSearch(loading)}
 let lastQ='';
@@ -1121,7 +1134,10 @@ async function showMore(){
   if(me!==sCtl)return;await feed.done();finishResults();
   if(!added){const m=$('sMore');if(m){m.disabled=true;m.textContent='That’s everything'}}
  }catch(e){finishResults();toast(errCopy(e&&e.code))}}
-$('sGrid').addEventListener('click',e=>{if(e.target.closest('#sMore')){if(dbMode){moreDb(sCtl);return}showMore();return}const b=e.target.closest('.card');if(!b)return;const c=results[+b.dataset.i];if(c)openSheet(c,'search')});
+$('sGrid').addEventListener('click',e=>{if(e.target.closest('#sMore')){if(dbMode){moreDb(sCtl);return}showMore();return}if(e.target.closest('#dbBackBtn')){$('sq').value=dbBack;dbBack='';runSearch();return}
+ const b=e.target.closest('.card');if(!b)return;const c=results[+b.dataset.i];if(!c)return;
+ if(dbMode&&dbInfo.base&&c.db){dbBack=$('sq').value;$('sq').value=`${c.make} ${String(c.model).replace(/\s*\(.*?\)\s*/g,' ').trim()}`;runSearch(true);scrollTo(0,0);return} // brand list: show every version of this model
+ openSheet(c,'search')});
 
 /* ---------- players + profiles ---------- */
 let sMode='cars',prof=[];

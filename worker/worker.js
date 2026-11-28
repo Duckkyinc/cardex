@@ -618,7 +618,8 @@ async function dbSearch(query, ctx, env) {
   const words = rest ? rest.split(' ') : [];
   let results = words.length ? models.filter(m => { const n = norm(m.model); return words.every(w => n.includes(w)); }) : models;
   // Show every version (generations and variants), not just one card per model.
-  if (env && results.length) results = await withVersions(env, ctx, titleCase(make), results, key + '|' + results.map(m => norm(m.model)).sort().join(',')).catch(() => results);
+  // A brand search lists the base models; naming a model (e.g. "lambo countach") lists every version of it.
+  if (env && words.length && results.length) results = await withVersions(env, ctx, titleCase(make), results, key + '|' + results.map(m => norm(m.model)).sort().join(',')).catch(() => results);
   if (words.length) results = results.filter(m => { const n = norm(m.base || m.model); return words.every(w => n.includes(w)) || words.every(w => norm(m.model).includes(w)); });
   return { matched: true, make: titleCase(make), query: rest, results, source: 'NHTSA' };
 }
