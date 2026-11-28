@@ -96,6 +96,8 @@ dialog#sheet{max-height:92dvh;overflow:hidden;overscroll-behavior:contain}
 .yrpick{width:auto;min-height:32px;height:32px;margin-top:6px;font-size:14px!important;padding:0 30px 0 10px;border-radius:8px}
 .msg .mrow{display:flex;gap:8px;margin-top:10px}.msg .mrow .btn{flex:1;min-height:40px;font-size:14px}
 .brandh{display:flex;align-items:center;gap:10px}.brandh img{width:40px;height:40px;border-radius:10px;flex:none}
+.stat b.narrow{font-stretch:100%}.stat b.wrap{font-stretch:100%;white-space:normal;text-overflow:clip;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.stat span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.stats .stat:first-child{flex:.7}.stats .stat:last-child{flex:1.35}@media (max-width:380px){.stat{padding:0 10px}.stat span{font-size:9.5px;letter-spacing:.06em}}
 .live.ok{background:var(--acc);color:var(--accink)}
 .msg{position:absolute;left:12px;right:12px;bottom:12px;z-index:4;background:#000d;color:#fff;border-radius:14px;padding:12px 14px;font-size:15px}
 .msg b{display:block}
@@ -273,7 +275,7 @@ select.field{-webkit-appearance:none;appearance:none;padding-right:30px;backgrou
 /* stats: one strip instead of three boxes */
 .stats{display:flex;gap:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 0}
 .stat{flex:1;min-width:0;background:none;border:0;border-radius:0;padding:0 14px}.stat+.stat{border-left:1px solid var(--line)}
-.stat span{font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;font-weight:700}
+.stat span{font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;font-weight:700;white-space:nowrap}
 .price span,#sheet dl.spec dt{letter-spacing:.06em;text-transform:uppercase;font-weight:700;font-size:10.5px}
 /* Cars / Players: underline tabs */
 .seg{background:none;padding:0;border-radius:0;border-bottom:1px solid var(--line)}
@@ -334,7 +336,7 @@ nav.tabs button[aria-current=page]::before{content:'';position:absolute;top:0;le
   <div class="vh"><h1>Collection</h1><div style="display:flex;gap:6px;align-items:center"><button class="link" id="selBtn">Select</button><button class="acct" id="acctBtn" aria-label="Account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8.5" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span id="acctName"></span></button></div></div>
   <div class="stats">
     <div class="stat"><b id="sCount">0</b><span>Cars</span></div>
-    <div class="stat"><b id="sValue">$0</b><span>Garage value</span></div>
+    <div class="stat"><b id="sValue">$0</b><span>Value</span></div>
     <div class="stat"><b id="sRare">–</b><span>Rarest</span></div>
   </div>
   <div class="bar">
@@ -371,7 +373,7 @@ nav.tabs button[aria-current=page]::before{content:'';position:absolute;top:0;le
   <div id="prof" class="hide">
     <button class="link" id="profBack" style="padding:0;margin-bottom:6px">‹ Back</button>
     <div class="top" style="margin-bottom:12px"><h2 id="profName" style="font-size:26px"></h2></div>
-    <div class="stats"><div class="stat"><b id="pCount">0</b><span>Cars</span></div><div class="stat"><b id="pValue">$0</b><span>Garage value</span></div><div class="stat"><b id="pRare">–</b><span>Rarest</span></div></div>
+    <div class="stats"><div class="stat"><b id="pCount">0</b><span>Cars</span></div><div class="stat"><b id="pValue">$0</b><span>Value</span></div><div class="stat"><b id="pRare">–</b><span>Rarest</span></div></div>
     <div class="grid" id="pGrid"></div>
     <div class="empty hide" id="pEmpty">No cars caught yet.</div>
   </div>
@@ -1008,6 +1010,23 @@ setTimeout(()=>{updateQueue();processQueue()},1500);setInterval(processQueue,10*
 
 /* ---------- detail sheet ---------- */
 function yearLine(c){return[c.year,c.trim,c.origin&&'Made in '+c.origin].filter(Boolean).join(' · ')}
+// Long names (e.g. "Cybertruck", "Countach LPI 800-4") shrink to fit, then wrap to two lines, instead of being cut off.
+function fitStat(el){if(!el||!el.clientWidth)return;el.classList.remove('wrap','narrow');el.style.fontSize='';
+ requestAnimationFrame(()=>{let f=19;
+  // Measure the real text width (iPhone Safari misreports it when text is cut with "…").
+  const over=()=>{if(el.classList.contains('wrap'))return el.scrollWidth>el.clientWidth+1;const m=document.createElement('span'),cs=getComputedStyle(el);
+   m.style.cssText='position:absolute;left:-9999px;top:0;visibility:hidden;white-space:nowrap';['fontFamily','fontSize','fontWeight','fontStyle','fontStretch','letterSpacing','fontVariationSettings'].forEach(k=>m.style[k]=cs[k]);
+   m.textContent=el.textContent;document.body.appendChild(m);const w=m.getBoundingClientRect().width;m.remove();return w>el.getBoundingClientRect().width-2};   // exact sizes, small safety margin
+  while(f>12&&over()){f--;if(f<16)el.classList.add('narrow');el.style.fontSize=f+'px'}   // one line, smaller (and a narrower font)
+  if(over()&&/\s/.test(el.textContent.trim())){el.classList.add('wrap');f=15;el.style.fontSize=f+'px';   // several words: two lines
+   while(f>11&&(el.scrollHeight>el.clientHeight+2||over())){f--;el.style.fontSize=f+'px'}}})}
+const fitStats=()=>['sCount','sValue','sRare','pCount','pValue','pRare'].forEach(k=>fitStat($(k)));
+// Re-fit whenever a stat box appears (switching tabs) or changes size (rotating the phone).
+if(W.ResizeObserver){const lastW=new WeakMap(),ro=new ResizeObserver(es=>es.forEach(e=>{const b=e.target.querySelector('b'),w=Math.round(e.contentRect.width);if(!b||!w||lastW.get(b)===w)return;lastW.set(b,w);fitStat(b)}));
+ ['sRare','sValue','sCount','pRare','pValue','pCount'].forEach(k=>{const el=$(k);if(el)ro.observe(el.parentElement)})}
+addEventListener('resize',fitStats);
+// Re-fit when the stats actually show up or change size (they're measured as 0 wide while their tab is hidden).
+if(W.ResizeObserver){let q=0;const ro=new ResizeObserver(()=>{cancelAnimationFrame(q);q=requestAnimationFrame(fitStats)});document.querySelectorAll('.stats').forEach(e=>ro.observe(e))}
 function specRows(c){return[['Body',c.body],['Colour',c.color],['Power',c.hp?c.hp+' hp':''],['Drivetrain',c.drivetrain],['Engine',c.engine],['Top speed',c.topSpeed?c.topSpeed+' mph':''],['0–60 mph',c.zeroTo60?c.zeroTo60+' s':'']]
  .filter(r=>r[1]).map(r=>`<div${r[0]==='Engine'?' class="wide"':''}><dt>${esc(r[0]==='Colour'?'Color':r[0])}</dt><dd style="text-transform:${r[0]==='Body'||r[0]==='Colour'?'capitalize':'none'}">${esc(r[1])}</dd></div>`).join('')}
 function tierNote(r){return{common:'Common: worth under $20k',uncommon:'Uncommon: worth $20k–$50k',rare:'Rare: worth $50k–$150k',epic:'Epic: worth $150k–$1M',legendary:'Legendary: worth $1M–$5M',mythic:'Mythic: worth $5M–$10M',divine:'Divine: worth $10M or more'}[r]}
@@ -1123,7 +1142,7 @@ function renderCol(){
  $('pager').classList.toggle('hide',pages<2);$('pg').textContent=`Page ${page+1} of ${pages}`;$('prev').disabled=page===0;$('next').disabled=page>=pages-1;
  $('sCount').textContent=cars.length;$('camCount').textContent=cars.length?cars.length+' caught':'';
  $('sValue').textContent=short(cars.reduce((t,c)=>t+(c.value||0),0));
- const top=[...cars].sort(SORTS.rarity)[0];$('sRare').textContent=top?top.model||top.make:'–';
+ const top=[...cars].sort(SORTS.rarity)[0];$('sRare').textContent=top?top.model||top.make:'–';fitStats();
  sel.forEach(id=>{if(!cars.some(c=>c.id===id))sel.delete(id)});$('selN').textContent=sel.size+' selected';$('selDel').disabled=!sel.size;
  $('selBtn').classList.toggle('hide',!cars.length&&!selecting);
 }
@@ -1265,7 +1284,7 @@ async function openProfile(u){
  $('pGrid').innerHTML=Array(4).fill('<div class="sk"></div>').join('');$('pEmpty').classList.add('hide');['pCount','pValue','pRare'].forEach(k=>$(k).textContent='…');scrollTo(0,0);
  try{const r=await api('/u/'+encodeURIComponent(u));prof=(r.cars||[]).map(c=>({...norm(c),img:okImg(c.img)?c.img:'',imgL:okImg(c.imgL)?c.imgL:'',ts:c.ts})).sort(SORTS.rarity);
   $('pGrid').innerHTML=prof.map((c,i)=>card(c,i,false,i<4)).join('');$('pEmpty').classList.toggle('hide',prof.length>0);
-  $('pCount').textContent=prof.length;$('pValue').textContent=short(prof.reduce((t,c)=>t+(c.value||0),0));$('pRare').textContent=prof[0]?prof[0].model||prof[0].make:'–'}
+  $('pCount').textContent=prof.length;$('pValue').textContent=short(prof.reduce((t,c)=>t+(c.value||0),0));$('pRare').textContent=prof[0]?prof[0].model||prof[0].make:'–';fitStats()}
  catch(e){$('pGrid').innerHTML=`<p class="err">${esc(e&&e.status===404?'No player with that name.':'Couldn’t load this profile. Try again.')}</p>`}}
 $('profBack').onclick=()=>{$('prof').classList.add('hide');$('sMain').classList.remove('hide');$('sSeg').classList.remove('hide')};
 $('pGrid').addEventListener('click',e=>{const b=e.target.closest('.card');if(!b)return;const c=prof[+b.dataset.i];if(c)openSheet(c,'search')});
