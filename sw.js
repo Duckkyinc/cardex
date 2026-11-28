@@ -1,11 +1,11 @@
 // Cardex service worker: opens instantly and offline, and keeps car photos,
 // map tiles and libraries on the phone so they load immediately the next time.
-const VERSION = 'v73';
+const VERSION = 'v74';
 const SHELL = 'cardex-shell-' + VERSION;
 const IMAGES = 'cardex-img';      // Wikipedia car photos
 const TILES = 'cardex-tiles';     // map tiles
 const LIBS = 'cardex-libs';       // fonts, Leaflet, TensorFlow model
-const SHELL_FILES = ['./', 'index.html', 'app/', 'app/index.html', 'app/config.js', 'manifest.webmanifest', 'worker/names.js', 'icons/icon-192.png', 'icons/icon-512.png'];
+const SHELL_FILES = ['./', 'index.html', 'app/', 'app/index.html', 'app/config.js', 'manifest.webmanifest', 'worker/names.js', 'icons/icon-192-v3.png', 'icons/icon-512-v3.png'];
 const LIMITS = { [IMAGES]: 600, [TILES]: 800 };
 
 self.addEventListener('install', e => {
