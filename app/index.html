@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Cardex</title>
 <meta name="theme-color" content="#0f1114">
 <meta name="color-scheme" content="dark">
@@ -39,6 +39,8 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-stretch:125%;font-weight:850;line-height:1.05;margin:0;text-wrap:balance}
 button,input,select{font:inherit;font-size:16px;color:inherit}
+/* No zooming the app: no double-tap zoom, and text boxes stay 16px so phones don't zoom in on them. */
+html,body{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%}button,a,label{touch-action:manipulation}input,select,textarea{font-size:max(16px,1em)!important}
 button{cursor:pointer;background:none;border:0;padding:0;touch-action:manipulation}
 :focus-visible{outline:3px solid var(--acctxt);outline-offset:2px}
 .hide{display:none!important}
@@ -665,6 +667,9 @@ async function startCam(){
 function stopCam(){clearTimeout(liveT);$('zoomBtn').classList.add('hide');video.style.transform='';zoom=1;$('live').classList.add('hide');if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;video.classList.add('hide');if($('shot').classList.contains('hide'))$('idle').classList.remove('hide')}}
 async function autoCam(){if(!isPhone)return;try{const p=await navigator.permissions?.query({name:'camera'});if(p&&p.state==='granted')startCam()}catch(_){}}
 $('startCam').onclick=()=>{noLive=false;startCam()};
+// No pinch-zooming the app (iPhones ignore the page setting). The camera has its own pinch zoom.
+['gesturestart','gesturechange'].forEach(ev=>document.addEventListener(ev,e=>e.preventDefault(),{passive:false}));
+document.addEventListener('touchmove',e=>{if(e.touches.length>1&&!e.target.closest?.('#vf,.leaflet-container'))e.preventDefault()},{passive:false});
 // Get the car-finder add-on ready in the background so far-away cars can be zoomed in on from the first photo.
 if(isPhone&&!IN_CLAUDE)addEventListener('load',()=>setTimeout(()=>loadDet(),2500));
 /* ---------- zoom: pinch the viewfinder or tap the 1× button ---------- */
