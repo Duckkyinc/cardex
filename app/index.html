@@ -118,7 +118,7 @@ button{cursor:pointer;background:none;border:0;padding:0;touch-action:manipulati
 @keyframes spin{to{transform:rotate(360deg)}}
 .sbar{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 10px;padding:0 16px}.sbar::-webkit-scrollbar{display:none}
 .sbar .field{flex:none;width:auto;min-height:42px;font-size:15px;padding:0 10px}
-.sbar .field.on{border-color:var(--acctxt);color:var(--acctxt)}
+.bar .field.on,.sbar .field.on{border-color:var(--acctxt);color:var(--acctxt)}
 .more{min-height:48px;width:100%;margin-top:4px}
 .sk{background:var(--panel);border:1px solid var(--line);border-radius:16px;aspect-ratio:4/4.3;animation:pl 1.2s ease-in-out infinite alternate}
 @keyframes pl{to{opacity:.45}}
@@ -270,9 +270,17 @@ dialog.viewer::backdrop{background:#000}
   <div class="bar">
     <input class="field" id="q" type="search" placeholder="Filter" aria-label="Filter collection">
     <select class="field" id="sort" aria-label="Sort">
-      <option value="new">Newest</option><option value="value">Value</option><option value="rarity">Rarity</option><option value="year">Year</option><option value="name">A–Z</option>
+      <option value="new">Newest caught</option><option value="oldCaught">Oldest caught</option><option value="value">Value: high to low</option><option value="valueAsc">Value: low to high</option><option value="rarity">Rarest first</option><option value="year">Newest car</option><option value="yearAsc">Oldest car</option><option value="name">A–Z</option>
     </select>
   </div>
+  <div class="sbar" id="cBar">
+    <select class="field" id="cRar" aria-label="Filter by rarity"><option value="">Any rarity</option><option value="common">Common</option><option value="uncommon">Uncommon</option><option value="rare">Rare</option><option value="epic">Epic</option><option value="legendary">Legendary</option><option value="mythic">Mythic</option><option value="divine">Divine</option></select>
+    <select class="field" id="cMake" aria-label="Filter by brand"><option value="">Any brand</option></select>
+    <select class="field" id="cBody" aria-label="Filter by body type"><option value="">Any type</option><option value="sedan">Sedan</option><option value="coupe">Coupe</option><option value="hatchback">Hatchback</option><option value="suv">SUV</option><option value="truck">Truck</option><option value="van">Van</option><option value="convertible">Convertible</option><option value="supercar">Supercar</option><option value="wagon">Wagon</option></select>
+    <select class="field" id="cEra" aria-label="Filter by decade"><option value="">Any year</option><option value="2020">2020s</option><option value="2010">2010s</option><option value="2000">2000s</option><option value="1990">1990s</option><option value="1980">1980s</option><option value="1970">1970s</option><option value="1960">1960s</option><option value="0">Before 1960</option></select>
+    <button class="field hide" id="cClear" type="button">Clear</button>
+  </div>
+  <p class="note hide" id="cShown" style="margin:0 0 10px"></p>
   <div class="grid" id="grid"></div>
   <div class="empty hide" id="empty">No cars yet. Head to the camera and catch your first one.</div>
   <div class="pager hide" id="pager"><button id="prev" aria-label="Previous page">‹</button><span id="pg"></span><button id="next" aria-label="Next page">›</button></div>
@@ -818,18 +826,34 @@ $('fix').addEventListener('submit',e=>{e.preventDefault();const h=$('fixIn').val
 
 /* ---------- collection: paged grid, multi-select delete ---------- */
 const SORTS={new:(a,b)=>(b.ts||0)-(a.ts||0),value:(a,b)=>(b.value||0)-(a.value||0),rarity:(a,b)=>RANK[rarOf(b)]-RANK[rarOf(a)]||(b.value||0)-(a.value||0),
- year:(a,b)=>(parseInt(b.year)||0)-(parseInt(a.year)||0),name:(a,b)=>nameOf(a).localeCompare(nameOf(b))};
+ year:(a,b)=>(parseInt(b.year)||0)-(parseInt(a.year)||0),name:(a,b)=>nameOf(a).localeCompare(nameOf(b)),
+ oldCaught:(a,b)=>(a.ts||0)-(b.ts||0),valueAsc:(a,b)=>(a.value||0)-(b.value||0),yearAsc:(a,b)=>(parseInt(a.year)||9999)-(parseInt(b.year)||9999)};
+const C_FILTERS=['cRar','cMake','cBody','cEra'];
+// Brand menu lists only brands you've caught, with how many of each.
+function fillMakes(){const sel=$('cMake'),cur=sel.value,n={};cars.forEach(c=>{const m=(c.make||'').trim();if(m)n[m]=(n[m]||0)+1});
+ const ms=Object.keys(n).sort((a,b)=>a.localeCompare(b));
+ sel.innerHTML='<option value="">Any brand</option>'+ms.map(m=>`<option value="${esc(m)}">${esc(m)} (${n[m]})</option>`).join('');sel.value=ms.includes(cur)?cur:''}
+function colMatch(c){const r=$('cRar').value,m=$('cMake').value,b=$('cBody').value,e=$('cEra').value;
+ if(r&&rarOf(c)!==r)return false;if(m&&(c.make||'').trim()!==m)return false;
+ if(b&&(c.body||'').toLowerCase()!==b)return false;
+ if(e!==''){const y=parseInt(c.year)||0,d=+e;if(!y||(d===0?y>=1960:(y<d||y>d+9)))return false}
+ return true}
 function card(c,i,selMode,eager){const r=rarOf(c),unk=c.db&&!c.value;return`<button class="card${selMode&&sel.has(c.id)?' on':''}${r==='divine'?' holo-b':''}" data-i="${i}" style="--rbc:${unk?'var(--line)':`var(--${r})`}">${selMode?'<span class="tick">✓</span>':''}${cover(c,false,eager)}
  <div class="bd"><h4>${esc(nameOf(c))}</h4><div class="mt"><span><i class="dot${r==='divine'?' holo-f':''}"${r==='divine'?'':` style="background:${unk?'var(--line)':`var(--${r}-bg)`}"`}></i>${esc(c.yearFrom&&c.yearTo&&c.yearFrom!==c.yearTo?`${c.yearFrom}–${c.yearTo>=new Date().getFullYear()?'now':c.yearTo}`:c.year)}</span><b>${unk?'':esc(short(c.value))}</b></div></div></button>`}
 let view=[];
 function renderCol(){
  if(typeof drawPins==='function'&&tab==='map')drawPins();
  const q=$('q').value.trim().toLowerCase();
- view=cars.filter(c=>!q||`${nameOf(c)} ${c.year} ${c.trim} ${c.color}`.toLowerCase().includes(q)).sort(SORTS[$('sort').value]);
+ fillMakes();
+ view=cars.filter(c=>(!q||`${nameOf(c)} ${c.year} ${c.trim} ${c.color}`.toLowerCase().includes(q))&&colMatch(c)).sort(SORTS[$('sort').value]||SORTS.new);
+ const fOn=C_FILTERS.some(id=>$(id).value)||!!q;C_FILTERS.forEach(id=>$(id).classList.toggle('on',!!$(id).value));$('sort').classList.toggle('on',$('sort').value!=='new');
+ $('cClear').classList.toggle('hide',!fOn);$('cShown').classList.toggle('hide',!fOn||!cars.length);
+ $('cShown').textContent=`${view.length} of ${cars.length} cars · worth ${short(view.reduce((t,c)=>t+(c.value||0),0))}`;
+ $('cBar').classList.toggle('hide',!cars.length);
  const pages=Math.max(1,Math.ceil(view.length/PAGE));page=Math.min(page,pages-1);
  const slice=view.slice(page*PAGE,page*PAGE+PAGE);
  $('grid').innerHTML=slice.map((c,i)=>card(c,page*PAGE+i,selecting,i<4)).join('');
- $('empty').classList.toggle('hide',view.length>0);$('empty').textContent=cars.length?'No cars match that filter.':'No cars yet. Head to the camera and catch your first one.';
+ $('empty').classList.toggle('hide',view.length>0);$('empty').textContent=cars.length?'No cars match these filters.':'No cars yet. Head to the camera and catch your first one.';
  $('pager').classList.toggle('hide',pages<2);$('pg').textContent=`Page ${page+1} of ${pages}`;$('prev').disabled=page===0;$('next').disabled=page>=pages-1;
  $('sCount').textContent=cars.length;$('camCount').textContent=cars.length?cars.length+' caught':'';
  $('sValue').textContent=short(cars.reduce((t,c)=>t+(c.value||0),0));
@@ -837,7 +861,9 @@ function renderCol(){
  sel.forEach(id=>{if(!cars.some(c=>c.id===id))sel.delete(id)});$('selN').textContent=sel.size+' selected';$('selDel').disabled=!sel.size;
  $('selBtn').classList.toggle('hide',!cars.length&&!selecting);
 }
-$('q').addEventListener('input',()=>{page=0;renderCol()});$('sort').addEventListener('change',()=>{page=0;renderCol()});
+$('q').addEventListener('input',()=>{page=0;renderCol()});
+C_FILTERS.forEach(id=>$(id).addEventListener('change',()=>{page=0;renderCol()}));
+$('cClear').onclick=()=>{C_FILTERS.forEach(id=>$(id).value='');$('q').value='';page=0;renderCol()};$('sort').addEventListener('change',()=>{page=0;renderCol()});
 $('prev').onclick=()=>{page--;renderCol();scrollTo(0,0)};$('next').onclick=()=>{page++;renderCol();scrollTo(0,0)};
 function setSelect(on){selecting=on;sel.clear();$('selBtn').textContent=on?'Done':'Select';$('selbar').classList.toggle('hide',!on);$('selDel').textContent='Delete';delete $('selDel').dataset.arm;renderCol()}
 $('selBtn').onclick=()=>setSelect(!selecting);
