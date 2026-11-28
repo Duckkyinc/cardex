@@ -677,9 +677,9 @@ document.addEventListener('touchmove',e=>{if(e.touches.length>1&&!e.target.close
 if(isPhone&&!IN_CLAUDE)addEventListener('load',()=>setTimeout(()=>loadDet(),2500));
 /* ---------- zoom: pinch the viewfinder or tap the 1× button ---------- */
 let zoom=1,hwZoom=null; // hwZoom = {min,max} when the phone's camera can really zoom
-const ZMAX=()=>hwZoom?Math.min(hwZoom.max,8):5;
+const ZMAX=()=>4;
 function setupZoom(){zoom=1;hwZoom=null;hwApplied=1;hwWant=null;video.style.transform='';
- try{const t=stream.getVideoTracks()[0],c=t.getCapabilities?.();if(c&&c.zoom&&c.zoom.max>1)hwZoom={min:Math.max(1,c.zoom.min||1),max:c.zoom.max}}catch(_){}
+ // On-screen zoom only: changing the real lens zoom freezes the preview on many phones, so pinching wouldn't feel live.
  $('zoomBtn').classList.remove('hide');showZoom()}
 function showZoom(){$('zoomBtn').textContent=(Math.round(zoom*10)/10).toString().replace(/\.0$/,'')+'×'}
 // Zoom follows your fingers live: the picture is scaled on screen right away, and on phones with real
