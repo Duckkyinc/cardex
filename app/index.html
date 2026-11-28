@@ -63,7 +63,7 @@ button{cursor:pointer;background:none;border:0;padding:0;touch-action:manipulati
 @media(prefers-reduced-motion:reduce){.vf.busy .sweep{animation:none;top:50%}}
 .live{position:absolute;top:18px;left:50%;transform:translateX(-50%);z-index:4;background:#000b;color:#fff;border-radius:999px;padding:6px 14px;font-size:13px;font-weight:700;white-space:nowrap}
 .vf .flash{position:absolute;inset:0;background:#fff;z-index:6;pointer-events:none;animation:fl .35s ease-out forwards}@keyframes fl{from{opacity:.85}to{opacity:0}}
-.vf{touch-action:none}.vf video{transform-origin:center;transition:transform .08s linear}
+.vf{touch-action:none}.vf video{transform-origin:center;will-change:transform}
 .zoomb{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);z-index:5;min-width:46px;height:34px;padding:0 12px;border-radius:999px;background:#000a;color:#fff;font-size:13px;font-weight:600;line-height:34px;border:1px solid #ffffff40;backdrop-filter:blur(6px)}
 .flashb{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:5;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:#000a;color:#fff;border:1px solid #ffffff40;backdrop-filter:blur(6px)}
 .flashb.on{background:#ffd60a;color:#111;border-color:#ffd60a}.flashb.on .x{display:none}
@@ -678,14 +678,20 @@ if(isPhone&&!IN_CLAUDE)addEventListener('load',()=>setTimeout(()=>loadDet(),2500
 /* ---------- zoom: pinch the viewfinder or tap the 1× button ---------- */
 let zoom=1,hwZoom=null; // hwZoom = {min,max} when the phone's camera can really zoom
 const ZMAX=()=>hwZoom?Math.min(hwZoom.max,8):5;
-function setupZoom(){zoom=1;hwZoom=null;video.style.transform='';
+function setupZoom(){zoom=1;hwZoom=null;hwApplied=1;hwWant=null;video.style.transform='';
  try{const t=stream.getVideoTracks()[0],c=t.getCapabilities?.();if(c&&c.zoom&&c.zoom.max>1)hwZoom={min:Math.max(1,c.zoom.min||1),max:c.zoom.max}}catch(_){}
  $('zoomBtn').classList.remove('hide');showZoom()}
 function showZoom(){$('zoomBtn').textContent=(Math.round(zoom*10)/10).toString().replace(/\.0$/,'')+'×'}
-let zT=0;
-function setZoom(z){zoom=Math.max(1,Math.min(ZMAX(),z));showZoom();
- if(hwZoom){clearTimeout(zT);zT=setTimeout(()=>{try{stream?.getVideoTracks()[0].applyConstraints({advanced:[{zoom:Math.max(hwZoom.min,zoom)}]}).catch(()=>{})}catch(_){}},40)}
- else video.style.transform=zoom>1?`scale(${zoom})`:''}
+// Zoom follows your fingers live: the picture is scaled on screen right away, and on phones with real
+// camera zoom the lens catches up in the background (newest value wins), like a normal camera app.
+let hwApplied=1,hwWant=null,hwBusy=false;
+function drawZoom(){const k=hwZoom?zoom/hwApplied:zoom;video.style.transform=k>1.001?`scale(${k})`:''}
+function setZoom(z){zoom=Math.max(1,Math.min(ZMAX(),z));showZoom();drawZoom();if(hwZoom){hwWant=zoom;pumpHw()}}
+async function pumpHw(){if(hwBusy)return;hwBusy=true;
+ while(hwWant!=null){const v=hwWant;hwWant=null;const t=stream?.getVideoTracks()[0];if(!t)break;
+  try{await t.applyConstraints({advanced:[{zoom:Math.max(hwZoom.min,Math.min(hwZoom.max,v))}]});hwApplied=v}catch(_){}
+  drawZoom()}
+ hwBusy=false}
 /* ---------- flash (the phone's light): off by default, tap to switch ---------- */
 let flashOn=false;
 function setupFlash(){flashOn=false;showFlash();let ok=false;
@@ -702,9 +708,9 @@ $('zoomBtn').onclick=e=>{e.stopPropagation();setZoom(zoom<1.5?2:zoom<2.5?3:1)};
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(flashOn){flashOn=false;showFlash()}return}if(tab!=='cam'||!isPhone)return;if(stream&&!camLive()){stopCam();startCam()}else if(stream)video.play().catch(()=>{});else autoCam()});
 function canvasFrom(src,w,h,max){const s=Math.min(1,max/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*s);c.height=Math.round(h*s);c.getContext('2d').drawImage(src,0,0,c.width,c.height);return c}
 // Live photo: with digital zoom, keep only the zoomed-in middle (what you see on screen).
-function shootLive(){const w=video.videoWidth,h=video.videoHeight;
- if(hwZoom||zoom<=1.01)return useFrame(video,w,h);
- const cw=w/zoom,ch=h/zoom,c=document.createElement('canvas');c.width=Math.round(cw);c.height=Math.round(ch);
+function shootLive(){const w=video.videoWidth,h=video.videoHeight,k=hwZoom?zoom/hwApplied:zoom;
+ if(k<=1.01)return useFrame(video,w,h);
+ const cw=w/k,ch=h/k,c=document.createElement('canvas');c.width=Math.round(cw);c.height=Math.round(ch);
  c.getContext('2d').drawImage(video,(w-cw)/2,(h-ch)/2,cw,ch,0,0,c.width,c.height);return useFrame(c,c.width,c.height)}
 async function useFrame(src,w,h){
  locP=getLoc();
