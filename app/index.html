@@ -63,7 +63,7 @@ button{cursor:pointer;background:none;border:0;padding:0;touch-action:manipulati
 @media(prefers-reduced-motion:reduce){.vf.busy .sweep{animation:none;top:50%}}
 .live{position:absolute;top:18px;left:50%;transform:translateX(-50%);z-index:4;background:#000b;color:#fff;border-radius:999px;padding:6px 14px;font-size:13px;font-weight:700;white-space:nowrap}
 .vf .flash{position:absolute;inset:0;background:#fff;z-index:6;pointer-events:none;animation:fl .35s ease-out forwards}@keyframes fl{from{opacity:.85}to{opacity:0}}
-.vf{touch-action:pan-y} /* one finger scrolls the page; two fingers pinch-zoom the camera */.vf video{transform-origin:center;will-change:transform}
+.vf{touch-action:pan-y}#video{inset:auto;object-fit:fill;max-width:none;max-height:none} /* one finger scrolls the page; two fingers pinch-zoom the camera */.vf video{transform-origin:center;will-change:transform}
 .zoomb{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);z-index:5;min-width:46px;height:34px;padding:0 12px;border-radius:999px;background:#000a;color:#fff;font-size:13px;font-weight:600;line-height:34px;border:1px solid #ffffff40;backdrop-filter:blur(6px)}
 .flashb{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:5;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:#000a;color:#fff;border:1px solid #ffffff40;backdrop-filter:blur(6px)}
 .flashb.on{background:#ffd60a;color:#111;border-color:#ffd60a}.flashb.on .x{display:none}
@@ -712,7 +712,7 @@ async function startCam(){
   else{$('idleTxt').textContent='Couldn’t start the camera. Tap Try again, or tap the shutter to use your phone’s camera.';$('startCam').textContent='Try again'}
   return false})().finally(()=>{camStarting=null});
  return camStarting}
-function stopCam(){clearTimeout(liveT);$('zoomBtn').classList.add('hide');$('flashBtn').classList.add('hide');flashOn=false;video.style.transform='';zoom=1;$('live').classList.add('hide');if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;video.classList.add('hide');if($('shot').classList.contains('hide'))$('idle').classList.remove('hide')}}
+function stopCam(){clearTimeout(liveT);$('zoomBtn').classList.add('hide');$('flashBtn').classList.add('hide');flashOn=false;zoom=1;$('live').classList.add('hide');if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;video.classList.add('hide');if($('shot').classList.contains('hide'))$('idle').classList.remove('hide')}}
 async function autoCam(){if(!isPhone)return;try{const p=await navigator.permissions?.query({name:'camera'});if(p&&p.state==='granted')startCam()}catch(_){}}
 $('startCam').onclick=()=>{noLive=false;startCam()};
 // No pinch-zooming the app (iPhones ignore the page setting). The camera has its own pinch zoom.
@@ -723,14 +723,21 @@ if(isPhone&&!IN_CLAUDE)addEventListener('load',()=>setTimeout(()=>loadDet(),2500
 /* ---------- zoom: pinch the viewfinder or tap the 1× button ---------- */
 let zoom=1,hwZoom=null; // hwZoom = {min,max} when the phone's camera can really zoom
 const ZMAX=()=>4;
-function setupZoom(){zoom=1;hwZoom=null;hwApplied=1;hwWant=null;video.style.transform='';
+function setupZoom(){zoom=1;hwZoom=null;hwApplied=1;hwWant=null;drawZoom();
  // On-screen zoom only: changing the real lens zoom freezes the preview on many phones, so pinching wouldn't feel live.
  $('zoomBtn').classList.remove('hide');showZoom()}
 function showZoom(){$('zoomBtn').textContent=(Math.round(zoom*10)/10).toString().replace(/\.0$/,'')+'×'}
 // Zoom follows your fingers live: the picture is scaled on screen right away, and on phones with real
 // camera zoom the lens catches up in the background (newest value wins), like a normal camera app.
 let hwApplied=1,hwWant=null,hwBusy=false;
-function drawZoom(){const k=hwZoom?zoom/hwApplied:zoom;video.style.transform=k>1.001?`scale(${k})`:''}
+// The live picture is sized in code so it always fills the whole camera box (some phones ignore the CSS way),
+// and zoom simply makes it bigger around the centre.
+function drawZoom(){const vw=video.videoWidth,vh=video.videoHeight,box=$('vf');if(!vw||!vh)return;
+ const W=box.clientWidth,H=box.clientHeight,k=hwZoom?zoom/hwApplied:zoom,sc=Math.max(W/vw,H/vh)*k,w=vw*sc,h=vh*sc;
+ video.style.transform='';video.style.width=w+'px';video.style.height=h+'px';video.style.left=(W-w)/2+'px';video.style.top=(H-h)/2+'px'}
+video.addEventListener('loadedmetadata',drawZoom);video.addEventListener('resize',drawZoom);video.addEventListener('playing',drawZoom);
+addEventListener('resize',drawZoom);addEventListener('orientationchange',()=>setTimeout(drawZoom,300));
+if(W.ResizeObserver)new ResizeObserver(drawZoom).observe($('vf'));
 function setZoom(z){zoom=Math.max(1,Math.min(ZMAX(),z));showZoom();drawZoom();if(hwZoom){hwWant=zoom;pumpHw()}}
 async function pumpHw(){if(hwBusy)return;hwBusy=true;
  while(hwWant!=null){const v=hwWant;hwWant=null;const t=stream?.getVideoTracks()[0];if(!t)break;
@@ -755,7 +762,8 @@ function canvasFrom(src,w,h,max){const s=Math.min(1,max/Math.max(w,h)),c=documen
 // Live photo: with digital zoom, keep only the zoomed-in middle (what you see on screen).
 function shootLive(){const w=video.videoWidth,h=video.videoHeight,k=hwZoom?zoom/hwApplied:zoom;
  if(k<=1.01)return useFrame(video,w,h);
- const cw=w/k,ch=h/k,c=document.createElement('canvas');c.width=Math.round(cw);c.height=Math.round(ch);
+ // exactly the part of the picture you can see in the box
+ const box=$('vf'),sc=Math.max(box.clientWidth/w,box.clientHeight/h)*k,cw=Math.min(w,box.clientWidth/sc),ch=Math.min(h,box.clientHeight/sc),c=document.createElement('canvas');c.width=Math.round(cw);c.height=Math.round(ch);
  c.getContext('2d').drawImage(video,(w-cw)/2,(h-ch)/2,cw,ch,0,0,c.width,c.height);return useFrame(c,c.width,c.height)}
 async function useFrame(src,w,h){
  locP=getLoc();
@@ -858,7 +866,6 @@ async function makeShareCard(c){
  x.textAlign='right';x.fillStyle=col==='#6b7280'?'#cbd5e1':col;x.fillText('duckkyinc.github.io/cardex',W-90,1258);x.textAlign='left';
  return new Promise(ok=>cv.toBlob(ok,'image/png'))}
 // Save to Photos. iPhones only allow this through the share menu ("Save Image"); other phones save the file directly.
-const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 async function saveImage(blob,name){const file=new File([blob],name,{type:blob.type||'image/png'});
  if(isIOS&&navigator.canShare?.({files:[file]})){toast('Tap “Save Image” to add it to Photos');try{await navigator.share({files:[file]})}catch(e){if(e&&e.name!=='AbortError')throw e}return}
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('Saved to your phone')}
