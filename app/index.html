@@ -817,6 +817,7 @@ async function scan(hint){
    showMsg(T[r.kind]||'No car spotted',str(r.reason,160)||'Point at a real, full-size car.');return}
   pending=norm(r);await photos([pending]);openSheet(pending,'scan');
  }catch(e){if(e&&e.code==='network'&&!reviewing){busy=false;await queuePhoto();return}
+  if(e&&e.code==='rate_limited'&&!reviewing){busy=false;await queuePhoto('busy');return}
   clearShot();showMsg(e&&e.code==='daily_limit'?'Out of scans for today':'Scan failed',errCopy(e&&e.code))}
  finally{busy=false;$('shutter').disabled=false;$('vf').classList.remove('busy');liveLoop()}}
 
@@ -888,19 +889,19 @@ function qdb(){return new Promise((ok,no)=>{const r=indexedDB.open('cardex-queue
 async function qRun(mode,fn){const d=await qdb();return new Promise((ok,no)=>{const t=d.transaction('q',mode),q=fn(t.objectStore('q'));t.oncomplete=()=>ok(q&&q.result);t.onerror=()=>no(t.error)})}
 const qAll=()=>qRun('readonly',s=>s.getAll()).then(r=>(r||[]).sort((a,b)=>a.ts-b.ts)).catch(()=>[]);
 const qPut=it=>qRun('readwrite',s=>s.put(it));const qDel=id=>qRun('readwrite',s=>s.delete(id)).catch(()=>{});
-async function queuePhoto(){
+async function queuePhoto(why){
  try{const loc=locP?await Promise.race([locP,new Promise(r=>setTimeout(()=>r(null),3000))]):null;
   await qPut({id:'q'+Date.now().toString(36),ts:Date.now(),img:await lastBlob.arrayBuffer(),full:lastFull?await lastFull.arrayBuffer():null,dark:!!lastDark,thumb:lastThumb,loc,state:'waiting',result:null});
-  clearShot();showMsg('Saved for later','No signal right now. Cardex will scan this photo when you’re back online.')}
+  clearShot();showMsg('Saved for later',why==='busy'?'Cardex’s free scans are maxed out right now. Your photo is saved and will scan by itself later.':'No signal right now. Cardex will scan this photo when you’re back online.')}
  catch(_){clearShot();showMsg('Couldn’t save the photo','Your phone is out of space for Cardex. Try again when you have signal.')}
  updateQueue()}
 async function updateQueue(){const all=await qAll(),ready=all.filter(i=>i.state==='ready').length,wait=all.filter(i=>i.state==='waiting').length,b=$('qBtn');
  b.classList.toggle('hide',!ready&&!wait);b.classList.toggle('wait',!ready);
- b.textContent=ready?`${ready} saved car${ready>1?'s':''} ready. Tap to review`:`${wait} photo${wait>1?'s':''} waiting for signal`}
+ b.textContent=ready?`${ready} saved car${ready>1?'s':''} ready. Tap to review`:`${wait} saved photo${wait>1?'s':''} waiting to scan`}
 async function processQueue(){if(qBusy||!navigator.onLine||!BASE)return;qBusy=true;
  try{for(const it of await qAll()){if(it.state!=='waiting')continue;
    let r;try{r=await ask('scan',{blob:new Blob([it.img],{type:'image/jpeg'}),full:it.full?new Blob([it.full],{type:'image/jpeg'}):null,dark:it.dark,hint:''})}
-   catch(e){if(e&&e.code==='network')break;if(e&&e.code==='daily_limit'){toast('Out of scans for today. Saved photos will scan tomorrow.');break}continue}
+   catch(e){if(e&&(e.code==='network'||e.code==='rate_limited'))break;if(e&&e.code==='daily_limit'){toast('Out of scans for today. Saved photos will scan tomorrow.');break}continue}
    if(!r||r.is_car===false){await qDel(it.id);toast('A saved photo had no real car in it, so it was removed');continue}
    it.state='ready';it.result=norm(r);await qPut(it);updateQueue()}}
  finally{qBusy=false;updateQueue()}}
@@ -909,9 +910,9 @@ async function reviewNext(){const it=(await qAll()).find(i=>i.state==='ready');i
  lastBlob=new Blob([it.img],{type:'image/jpeg'});lastFull=it.full?new Blob([it.full],{type:'image/jpeg'}):null;lastDark=it.dark;
  await photos([pending]);openSheet(pending,'scan');
  $('hTier').textContent+=' · Taken '+new Date(it.ts).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}
-$('qBtn').onclick=()=>{if(!$('qBtn').classList.contains('wait'))reviewNext();else toast('These scan automatically when you have signal')};
+$('qBtn').onclick=()=>{if(!$('qBtn').classList.contains('wait'))reviewNext();else{toast('Trying to scan them now…');processQueue()}};
 addEventListener('online',()=>processQueue());document.addEventListener('visibilitychange',()=>{if(!document.hidden)processQueue()});
-setTimeout(()=>{updateQueue();processQueue()},1500);
+setTimeout(()=>{updateQueue();processQueue()},1500);setInterval(processQueue,10*60e3);
 
 /* ---------- detail sheet ---------- */
 function specRows(c){return[['Body',c.body],['Colour',c.color],['Power',c.hp?c.hp+' hp':''],['Drivetrain',c.drivetrain],['Engine',c.engine],['Top speed',c.topSpeed?c.topSpeed+' mph':''],['0–60 mph',c.zeroTo60?c.zeroTo60+' s':'']]
