@@ -91,6 +91,7 @@ dialog#sheet{max-height:92dvh;overflow:hidden;overscroll-behavior:contain}
 .qd{padding:14px 14px calc(16px + var(--bot));max-height:88dvh;overflow:auto}.qh{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}.qh b{font-size:20px}.qh .btn{min-height:40px}
 .ql{display:grid;gap:10px;margin-top:10px}.qi{display:grid;grid-template-columns:96px 1fr;gap:12px;align-items:center;background:var(--bg);border-radius:12px;padding:8px}
 .qi img{width:96px;height:72px;object-fit:cover;border-radius:8px}.qi small{color:var(--mute);display:block;margin-bottom:6px}.qi .row{display:flex;gap:8px}.qi .btn{min-height:38px;flex:1;font-size:14px}
+.darkhint{position:absolute;top:62px;left:50%;transform:translateX(-50%);z-index:5;background:#000c;color:#fff;border:1px solid #ffffff30;border-radius:10px;padding:7px 12px;font-size:13.5px;font-weight:650;white-space:nowrap;pointer-events:none}
 .live.ok{background:var(--acc);color:var(--accink)}
 .msg{position:absolute;left:12px;right:12px;bottom:12px;z-index:4;background:#000d;color:#fff;border-radius:14px;padding:12px 14px;font-size:15px}
 .msg b{display:block}
@@ -311,6 +312,7 @@ nav.tabs button[aria-current=page]::before{content:'';position:absolute;top:0;le
     </div>
     <div class="sweep"></div>
     <div class="live hide" id="live"></div>
+    <div class="darkhint hide" id="darkHint"></div>
     <button class="zoomb hide" id="zoomBtn" aria-label="Zoom">1×</button>
     <button class="flashb hide" id="flashBtn" aria-label="Flash off" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/><path class="x" d="M3 3l18 18"/></svg></button>
     <div class="msg hide" id="msg"></div>
@@ -709,8 +711,14 @@ function cropCar(src,w,h,box,bw){const k=w/bw;let [x,y,cw,ch]=box.map(v=>v*k);
  x=Math.max(0,x);y=Math.max(0,y);cw=Math.min(cw,w-x);ch=Math.min(ch,h-y);
  const s=Math.min(1,1024/Math.max(cw,ch)),c=document.createElement('canvas');c.width=Math.round(cw*s);c.height=Math.round(ch*s);
  c.getContext('2d').drawImage(src,x,y,cw,ch,0,0,c.width,c.height);return c}
-// Nothing happens while you aim: Cardex only scans when you tap the shutter.
-function liveLoop(){clearTimeout(liveT);$('live').classList.add('hide')}
+// Nothing is scanned while you aim. The only thing checked is how dark the picture is, to suggest the flash.
+const lumC=document.createElement('canvas');lumC.width=32;lumC.height=24;
+function liveLoop(){clearTimeout(liveT);$('live').classList.add('hide');const h=$('darkHint');
+ if(!stream||tab!=='cam'||!video.videoWidth||!$('shot').classList.contains('hide')){h.classList.add('hide');if(stream)liveT=setTimeout(liveLoop,1500);return}
+ try{const x=lumC.getContext('2d',{willReadFrequently:true});x.drawImage(video,0,0,32,24);const d=x.getImageData(0,0,32,24).data;let t=0;for(let i=0;i<d.length;i+=4)t+=d[i]*.299+d[i+1]*.587+d[i+2]*.114;
+  const dark=t/(d.length/4)/255<.16,canFlash=!$('flashBtn').classList.contains('hide');
+  h.textContent=canFlash?'It’s dark. Tap ⚡ for the flash':'It’s dark. Find more light or get closer';h.classList.toggle('hide',!dark||(canFlash&&flashOn))}catch(_){h.classList.add('hide')}
+ liveT=setTimeout(liveLoop,1500)}
 
 /* ---------- phones only: catching works in the phone app, not on computers ---------- */
 const isPhone=(()=>{const ua=navigator.userAgent;
@@ -746,7 +754,7 @@ async function startCam(){
    stream=s;video.srcObject=s;try{await video.play()}catch(_){}
    for(let k=0;k<30&&!video.videoWidth;k++)await new Promise(r=>setTimeout(r,100));
    s.getVideoTracks().forEach(t=>t.addEventListener('ended',()=>{if(stream===s)stopCam()}));
-   noLive=false;setupZoom();setupFlash();video.classList.remove('hide');$('idle').classList.add('hide');$('msg').classList.add('hide');
+   noLive=false;setupZoom();setupFlash();setTimeout(liveLoop,800);video.classList.remove('hide');$('idle').classList.add('hide');$('msg').classList.add('hide');
    (W.requestIdleCallback||(f=>setTimeout(f,600)))(()=>loadDet());return true}
   stream=null;noLive=true;
   if(IN_CLAUDE){$('startCam').classList.add('hide');$('idleTxt').textContent='Tap the shutter to take a photo of a real car'}
@@ -754,7 +762,7 @@ async function startCam(){
   else{$('idleTxt').textContent='Couldn’t start the camera. Tap Try again, or tap the shutter to use your phone’s camera.';$('startCam').textContent='Try again'}
   return false})().finally(()=>{camStarting=null});
  return camStarting}
-function stopCam(){clearTimeout(liveT);$('zoomBtn').classList.add('hide');$('flashBtn').classList.add('hide');flashOn=false;zoom=1;$('live').classList.add('hide');if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;video.classList.add('hide');if($('shot').classList.contains('hide'))$('idle').classList.remove('hide')}}
+function stopCam(){clearTimeout(liveT);$('darkHint').classList.add('hide');$('zoomBtn').classList.add('hide');$('flashBtn').classList.add('hide');flashOn=false;zoom=1;$('live').classList.add('hide');if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;video.classList.add('hide');if($('shot').classList.contains('hide'))$('idle').classList.remove('hide')}}
 async function autoCam(){if(!isPhone)return;try{const p=await navigator.permissions?.query({name:'camera'});if(p&&p.state==='granted')startCam()}catch(_){}}
 $('startCam').onclick=()=>{noLive=false;startCam()};
 // No pinch-zooming the app (iPhones ignore the page setting). The camera has its own pinch zoom.
