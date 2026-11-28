@@ -1003,8 +1003,7 @@ addEventListener('online',()=>processQueue());document.addEventListener('visibil
 setTimeout(()=>{updateQueue();processQueue()},1500);setInterval(processQueue,10*60e3);
 
 /* ---------- detail sheet ---------- */
-function yearLine(c){const range=c.yearFrom&&c.yearTo&&c.yearTo>c.yearFrom?`${c.yearFrom}–${c.yearTo}`:c.year;
- return[range,c.generation,c.trim,c.origin&&'Made in '+c.origin].filter(Boolean).join(' · ')}
+function yearLine(c){return[c.year,c.trim,c.origin&&'Made in '+c.origin].filter(Boolean).join(' · ')}
 function specRows(c){return[['Body',c.body],['Colour',c.color],['Power',c.hp?c.hp+' hp':''],['Drivetrain',c.drivetrain],['Engine',c.engine],['Top speed',c.topSpeed?c.topSpeed+' mph':''],['0–60 mph',c.zeroTo60?c.zeroTo60+' s':'']]
  .filter(r=>r[1]).map(r=>`<div${r[0]==='Engine'?' class="wide"':''}><dt>${esc(r[0]==='Colour'?'Color':r[0])}</dt><dd style="text-transform:${r[0]==='Body'||r[0]==='Colour'?'capitalize':'none'}">${esc(r[1])}</dd></div>`).join('')}
 function tierNote(r){return{common:'Common: worth under $20k',uncommon:'Uncommon: worth $20k–$50k',rare:'Rare: worth $50k–$150k',epic:'Epic: worth $150k–$1M',legendary:'Legendary: worth $1M–$5M',mythic:'Mythic: worth $5M–$10M',divine:'Divine: worth $10M or more'}[r]}
@@ -1044,7 +1043,7 @@ function openSheet(c,mode){
   :cover(c,true).replace('class="cv"','class="cv" id="hHero"');
  if(shot)$('hHero').onclick=()=>{$('vImg').src=c.photo;$('vCap').textContent=nameOf(c)+(when?' · caught '+when:'')+(c.loc?' · pinned on your map':'');$('viewer').showModal()};
  $('hName').textContent=nameOf(c);$('hYear').textContent=c.db&&c.yearFrom?`Made ${c.yearFrom}–${c.yearTo>=new Date().getFullYear()?'today':c.yearTo}`:yearLine(c);
- const yp=$('hYearPick');yp.classList.toggle('hide',!(mode!=='search'&&c.yearFrom&&c.yearTo&&c.yearTo>c.yearFrom&&!c.db));
+ const yp=$('hYearPick');yp.classList.add('hide');
  if(!yp.classList.contains('hide')){yp.innerHTML='<option value="">Exact year?</option>'+Array.from({length:c.yearTo-c.yearFrom+1},(_,i)=>c.yearTo-i).map(y=>`<option>${y}</option>`).join('');yp.value=''}
  const r=rarOf(c);$('hHero').style.setProperty('--rbc',`var(--${r})`);$('hHero').classList.toggle('holo-b',r==='divine');$('hRare').classList.toggle('holo-f',r==='divine');$('hTier').textContent=tierNote(r)+(mode==='scan'&&c.confidence?` · Match: ${c.confidence}`:'');$('hRare').textContent=r;$('hRare').style.background=r==='divine'?'':`var(--${r}-bg)`;$('hRare').style.color=`var(--${r}-ink)`;
  $('hVal').textContent=money(c.value);$('hMsrp').textContent=money(c.msrpNew);$('hSpec').innerHTML=specRows(c);
@@ -1102,7 +1101,7 @@ function colMatch(c){const r=$('cRar').value,m=$('cMake').value,b=$('cBody').val
  if(e!==''){const y=parseInt(c.year)||0,d=+e;if(!y||(d===0?y>=1960:(y<d||y>d+9)))return false}
  return true}
 function card(c,i,selMode,eager){const r=rarOf(c),unk=c.db&&!c.value;return`<button class="card${selMode&&sel.has(c.id)?' on':''}${r==='divine'?' holo-b':''}" data-i="${i}" style="--rbc:${unk?'var(--line)':`var(--${r})`}">${selMode?'<span class="tick">✓</span>':''}${cover(c,false,eager)}
- <div class="bd"><h4>${esc(nameOf(c))}</h4><div class="mt"><span><i class="dot${r==='divine'?' holo-f':''}"${r==='divine'?'':` style="background:${unk?'var(--line)':`var(--${r}-bg)`}"`}></i>${esc(c.yearFrom&&c.yearTo&&c.yearFrom!==c.yearTo?`${c.yearFrom}–${c.yearTo>=new Date().getFullYear()?'now':c.yearTo}`:c.year)}</span><b>${unk?'':esc(short(c.value))}</b></div></div></button>`}
+ <div class="bd"><h4>${esc(nameOf(c))}</h4><div class="mt"><span><i class="dot${r==='divine'?' holo-f':''}"${r==='divine'?'':` style="background:${unk?'var(--line)':`var(--${r}-bg)`}"`}></i>${esc(c.db&&c.yearFrom&&c.yearTo&&c.yearFrom!==c.yearTo?`${c.yearFrom}–${c.yearTo>=new Date().getFullYear()?'now':c.yearTo}`:c.year)}</span><b>${unk?'':esc(short(c.value))}</b></div></div></button>`}
 let view=[];
 function renderCol(){
  if(typeof drawPins==='function'&&tab==='map')drawPins();
