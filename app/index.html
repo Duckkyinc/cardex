@@ -86,6 +86,8 @@ dialog#sheet{max-height:92dvh;overflow:hidden;overscroll-behavior:contain}
 #sheet .acts{flex-wrap:nowrap;gap:8px}#sheet .acts .btn{min-height:46px;padding:0 10px;flex:1 1 0;font-size:15px}
 #sheet .foot{display:flex;justify-content:space-between;align-items:center;gap:10px}#sheet .foot .note{flex:1;min-width:0}
 .fixlink{font-size:13px;font-weight:700;color:var(--acctxt);white-space:nowrap}
+.qbtn{display:block;margin:14px auto 0;padding:10px 18px;border-radius:999px;background:var(--acc);color:#fff;font-weight:750;font-size:15px}
+.qbtn.wait{background:var(--panel);color:var(--mute);border:1px solid var(--line)}
 .live.ok{background:var(--acc);color:var(--accink)}
 .msg{position:absolute;left:12px;right:12px;bottom:12px;z-index:4;background:#000d;color:#fff;border-radius:14px;padding:12px 14px;font-size:15px}
 .msg b{display:block}
@@ -272,6 +274,7 @@ dialog.viewer::backdrop{background:#000}
     <div class="msg hide" id="msg"></div>
   </div>
   <div class="shutter-row"><button class="shutter" id="shutter" aria-label="Take a photo of a car"><i></i></button></div>
+  <button class="qbtn hide" id="qBtn" type="button"></button>
   <label class="loctog hide" id="locTog"><span><b>Save catch location</b><small id="locSub">Pins your catches on your private map</small></span><input type="checkbox" id="locOn" role="switch"><i></i></label>
   <p class="hint">Only real, full-size cars count. Toys and photos of screens get rejected.</p>
   <input type="file" id="camIn" accept="image/*" capture="environment" class="hide">
@@ -540,7 +543,7 @@ async function ask(kind,arg){
  if(!r.ok)throw await failFrom(r);
  return r.json();
 }
-function errCopy(c){if(c==='daily_limit'&&lastServerMsg)return lastServerMsg;return({no_ai:'Scanning isn’t available here. Open Cardex in the Claude app.',no_worker:'Scanning isn’t set up yet. Add the Worker URL to config.js.',
+function errCopy(c){if(c==='network')return'No connection. Check your signal and try again.';if(c==='daily_limit'&&lastServerMsg)return lastServerMsg;return({no_ai:'Scanning isn’t available here. Open Cardex in the Claude app.',no_worker:'Scanning isn’t set up yet. Add the Worker URL to config.js.',
  not_granted:'Cardex needs permission to use Claude. Allow it when asked, then try again.',rate_limited:'Cardex is busy right now. Try again in a bit.',
  image_rejected:'That photo couldn’t be read. Try again.',invalid_json:'That came back garbled. Try again.'})[c]||'Something went wrong. Check your connection and try again.'}
 
@@ -794,7 +797,9 @@ $('camIn').addEventListener('change',async e=>{
 function showMsg(t,d){const m=$('msg');m.innerHTML='<b></b><span></span>';m.querySelector('b').textContent=t;m.querySelector('span').textContent=d;m.classList.remove('hide')}
 function clearShot(){$('shot').classList.add('hide');$('vf').classList.remove('busy');if(!stream)$('idle').classList.remove('hide');pending=null;lastBlob=null;lastFull=null}
 async function scan(hint){
- if(!lastBlob)return;busy=true;$('shutter').disabled=true;$('vf').classList.add('busy');$('msg').classList.add('hide');
+ if(!lastBlob)return;
+ if(!navigator.onLine&&!reviewing){await queuePhoto();return}
+ busy=true;$('shutter').disabled=true;$('vf').classList.add('busy');$('msg').classList.add('hide');
  try{
   const r=await ask('scan',{blob:lastBlob,full:lastFull,dark:lastDark,hint});
   if(!r||typeof r!=='object')throw{code:'invalid_json'};
@@ -802,8 +807,95 @@ async function scan(hint){
    const T={toy:'That looks like a toy',screen:'That’s a photo of a screen',print:'That’s a printed picture',render:'That’s not a real photo',illustration:'That’s a drawing, not a real car',drawing:'That’s a drawing, not a real car',none:'No car spotted'};
    showMsg(T[r.kind]||'No car spotted',str(r.reason,160)||'Point at a real, full-size car.');return}
   pending=norm(r);await photos([pending]);openSheet(pending,'scan');
- }catch(e){clearShot();showMsg(e&&e.code==='daily_limit'?'Out of scans for today':'Scan failed',errCopy(e&&e.code))}
+ }catch(e){if(e&&e.code==='network'&&!reviewing){busy=false;await queuePhoto();return}
+  clearShot();showMsg(e&&e.code==='daily_limit'?'Out of scans for today':'Scan failed',errCopy(e&&e.code))}
  finally{busy=false;$('shutter').disabled=false;$('vf').classList.remove('busy');liveLoop()}}
+
+
+/* ---------- share card: a picture of your catch to post anywhere ---------- */
+const RCOL={common:'#6b7280',uncommon:'#22c55e',rare:'#2f9bff',epic:'#ff2e93',legendary:'#f2b300',mythic:'#c8102e',divine:'#a78bfa'};
+const RINK={common:'#fff',uncommon:'#052e16',rare:'#021b33',epic:'#3a0020',legendary:'#2b1d00',mythic:'#fff',divine:'#1b1530'};
+function loadImg(src,cors){return new Promise(ok=>{if(!src)return ok(null);const im=new Image();if(cors)im.crossOrigin='anonymous';im.decoding='async';
+ const t=setTimeout(()=>ok(null),6000);im.onload=()=>{clearTimeout(t);ok(im)};im.onerror=()=>{clearTimeout(t);ok(null)};im.src=src})}
+function rr(x,X,Y,W,H,R){x.beginPath();x.moveTo(X+R,Y);x.arcTo(X+W,Y,X+W,Y+H,R);x.arcTo(X+W,Y+H,X,Y+H,R);x.arcTo(X,Y+H,X,Y,R);x.arcTo(X,Y,X+W,Y,R);x.closePath()}
+function fitText(x,t,max,size,weight){let f=size;do{x.font=`${weight} ${f}px Archivo, system-ui, sans-serif`;if(x.measureText(t).width<=max)break;f-=2}while(f>20);return t}
+async function makeShareCard(c){
+ try{await document.fonts?.load('900 80px Archivo');await document.fonts?.load('600 40px Archivo')}catch(_){}
+ const W=1080,H=1350,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d'),r=rarOf(c),col=RCOL[r];
+ x.fillStyle='#0b0d11';x.fillRect(0,0,W,H);
+ // glow in the rarity colour
+ const g=x.createRadialGradient(W/2,420,40,W/2,420,760);g.addColorStop(0,col+'55');g.addColorStop(1,'#0b0d1100');x.fillStyle=g;x.fillRect(0,0,W,H);
+ // card frame (holographic for Divine)
+ const fr=r==='divine'?(()=>{const h=x.createLinearGradient(0,0,W,H);['#f7c948','#ff6fae','#a78bfa','#38bdf8','#f7c948'].forEach((c2,i,a)=>h.addColorStop(i/(a.length-1),c2));return h})():col;
+ rr(x,40,40,W-80,H-80,56);x.fillStyle=fr;x.fill();rr(x,54,54,W-108,H-108,44);x.fillStyle='#16191f';x.fill();
+ // picture: real car photo (high-res), else your photo, else the drawn car
+ const PX=84,PY=150,PW=W-168,PH=600;rr(x,PX,PY,PW,PH,30);x.save();x.clip();x.fillStyle='#22262c';x.fillRect(PX,PY,PW,PH);
+ let im=null;if(okImg(c.img))im=await loadImg(String(c.img).replace(/\/(\d+)px-/,'/960px-'),true)||await loadImg(c.img,true);
+ if(!im&&c.photo)im=await loadImg(c.photo,false);
+ if(im){const cover=Math.max(PW/im.width,PH/im.height),cw=im.width*cover,ch=im.height*cover;x.globalAlpha=.35;x.filter='blur(28px)';x.drawImage(im,PX+(PW-cw)/2,PY+(PH-ch)/2,cw,ch);x.filter='none';x.globalAlpha=1;
+  const k=Math.min(PW/im.width,PH/im.height),w2=im.width*k,h2=im.height*k;x.drawImage(im,PX+(PW-w2)/2,PY+(PH-h2)/2,w2,h2)}
+ else{const svg=art(c).replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" width="960" height="324" ');const a=await loadImg('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg),false);if(a)x.drawImage(a,PX+(PW-880)/2,PY+(PH-297)/2,880,297)}
+ x.restore();
+ // top row: wordmark + rarity chip
+ x.fillStyle='#fff';x.font='900 46px Archivo, system-ui, sans-serif';x.textBaseline='middle';x.fillText('CARDEX',90,104);
+ x.font='800 34px Archivo, system-ui, sans-serif';const lab=r[0].toUpperCase()+r.slice(1),lw=x.measureText(lab).width+56;
+ rr(x,W-90-lw,76,lw,58,29);x.fillStyle=fr;x.fill();x.fillStyle=RINK[r];x.textAlign='center';x.fillText(lab,W-90-lw/2,106);x.textAlign='left';
+ // name + year
+ x.fillStyle='#fff';fitText(x,nameOf(c),W-180,76,900);x.fillText(nameOf(c),90,820);
+ x.fillStyle='#9aa3af';x.font='600 36px Archivo, system-ui, sans-serif';x.fillText([c.year,c.trim].filter(Boolean).join(' · '),90,884);
+ // value boxes
+ const box=(X,lbl,val)=>{rr(x,X,930,(W-200)/2,150,26);x.fillStyle='#0f1216';x.fill();x.fillStyle='#fff';fitText(x,val,(W-200)/2-60,62,900);x.fillText(val,X+30,990);x.fillStyle='#9aa3af';x.font='600 30px Archivo, system-ui, sans-serif';x.fillText(lbl,X+30,1048)};
+ box(90,'Worth now',money(c.value));box(90+(W-200)/2+20,'Cost new',money(c.msrpNew));
+ // three quick specs
+ const sp=[['Power',c.hp?c.hp+' hp':''],['0–60',c.zeroTo60?c.zeroTo60+' s':''],['Top speed',c.topSpeed?c.topSpeed+' mph':''],['Engine',c.engine],['Drivetrain',c.drivetrain]].filter(z=>z[1]).slice(0,3);
+ const sw=(W-180-(sp.length-1)*20)/Math.max(1,sp.length);
+ sp.forEach(([l,v],i)=>{const X=90+i*(sw+20);rr(x,X,1104,sw,112,22);x.fillStyle='#0f1216';x.fill();x.fillStyle='#9aa3af';x.font='600 26px Archivo, system-ui, sans-serif';x.fillText(l,X+24,1140);x.fillStyle='#fff';fitText(x,String(v),sw-48,38,800);x.fillText(String(v),X+24,1186)});
+ // footer
+ x.fillStyle='#9aa3af';x.font='600 28px Archivo, system-ui, sans-serif';
+ const when=c.ts?new Date(c.ts).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'';
+ x.fillText([uname?'Caught by @'+uname:'Caught in Cardex',when].filter(Boolean).join(' · '),90,1258);
+ x.textAlign='right';x.fillStyle=col==='#6b7280'?'#cbd5e1':col;x.fillText('duckkyinc.github.io/cardex',W-90,1258);x.textAlign='left';
+ return new Promise(ok=>cv.toBlob(ok,'image/png'))}
+async function shareCard(c,btn){
+ const old=btn?.textContent;if(btn){btn.disabled=true;btn.textContent='Making…'}
+ try{const blob=await makeShareCard(c);if(!blob)throw 0;
+  const name=(nameOf(c)||'car').replace(/[^a-z0-9]+/gi,'-').toLowerCase()+'-cardex.png',file=new File([blob],name,{type:'image/png'});
+  const text=`I caught a ${rarOf(c)} ${nameOf(c)} worth ${money(c.value)} on Cardex!`;
+  if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],text})}catch(e){if(e&&e.name!=='AbortError')throw e}}
+  else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('Card saved')}
+ }catch(_){toast('Couldn’t make the card. Try again.')}
+ finally{if(btn){btn.disabled=false;btn.textContent=old}}}
+
+/* ---------- offline photos: saved on this phone, scanned when you're back online ---------- */
+let reviewing=null,pendingTs=0,qBusy=false;
+function qdb(){return new Promise((ok,no)=>{const r=indexedDB.open('cardex-queue',1);r.onupgradeneeded=()=>r.result.createObjectStore('q',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+async function qRun(mode,fn){const d=await qdb();return new Promise((ok,no)=>{const t=d.transaction('q',mode),q=fn(t.objectStore('q'));t.oncomplete=()=>ok(q&&q.result);t.onerror=()=>no(t.error)})}
+const qAll=()=>qRun('readonly',s=>s.getAll()).then(r=>(r||[]).sort((a,b)=>a.ts-b.ts)).catch(()=>[]);
+const qPut=it=>qRun('readwrite',s=>s.put(it));const qDel=id=>qRun('readwrite',s=>s.delete(id)).catch(()=>{});
+async function queuePhoto(){
+ try{const loc=locP?await Promise.race([locP,new Promise(r=>setTimeout(()=>r(null),3000))]):null;
+  await qPut({id:'q'+Date.now().toString(36),ts:Date.now(),img:await lastBlob.arrayBuffer(),full:lastFull?await lastFull.arrayBuffer():null,dark:!!lastDark,thumb:lastThumb,loc,state:'waiting',result:null});
+  clearShot();showMsg('Saved for later','No signal right now. Cardex will scan this photo when you’re back online.')}
+ catch(_){clearShot();showMsg('Couldn’t save the photo','Your phone is out of space for Cardex. Try again when you have signal.')}
+ updateQueue()}
+async function updateQueue(){const all=await qAll(),ready=all.filter(i=>i.state==='ready').length,wait=all.filter(i=>i.state==='waiting').length,b=$('qBtn');
+ b.classList.toggle('hide',!ready&&!wait);b.classList.toggle('wait',!ready);
+ b.textContent=ready?`${ready} saved car${ready>1?'s':''} ready. Tap to review`:`${wait} photo${wait>1?'s':''} waiting for signal`}
+async function processQueue(){if(qBusy||!navigator.onLine||!BASE)return;qBusy=true;
+ try{for(const it of await qAll()){if(it.state!=='waiting')continue;
+   let r;try{r=await ask('scan',{blob:new Blob([it.img],{type:'image/jpeg'}),full:it.full?new Blob([it.full],{type:'image/jpeg'}):null,dark:it.dark,hint:''})}
+   catch(e){if(e&&e.code==='network')break;if(e&&e.code==='daily_limit'){toast('Out of scans for today. Saved photos will scan tomorrow.');break}continue}
+   if(!r||r.is_car===false){await qDel(it.id);toast('A saved photo had no real car in it, so it was removed');continue}
+   it.state='ready';it.result=norm(r);await qPut(it);updateQueue()}}
+ finally{qBusy=false;updateQueue()}}
+async function reviewNext(){const it=(await qAll()).find(i=>i.state==='ready');if(!it){updateQueue();return}
+ if(tab!=='cam')go('cam');reviewing=it.id;pendingTs=it.ts;pending=it.result;lastThumb=it.thumb;locP=Promise.resolve(it.loc||null);
+ lastBlob=new Blob([it.img],{type:'image/jpeg'});lastFull=it.full?new Blob([it.full],{type:'image/jpeg'}):null;lastDark=it.dark;
+ await photos([pending]);openSheet(pending,'scan');
+ $('hTier').textContent+=' · Taken '+new Date(it.ts).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}
+$('qBtn').onclick=()=>{if(!$('qBtn').classList.contains('wait'))reviewNext();else toast('These scan automatically when you have signal')};
+addEventListener('online',()=>processQueue());document.addEventListener('visibilitychange',()=>{if(!document.hidden)processQueue()});
+setTimeout(()=>{updateQueue();processQueue()},1500);
 
 /* ---------- detail sheet ---------- */
 function specRows(c){return[['Body',c.body],['Colour',c.color],['Power',c.hp?c.hp+' hp':''],['Drivetrain',c.drivetrain],['Engine',c.engine],['Top speed',c.topSpeed?c.topSpeed+' mph':''],['0–60 mph',c.zeroTo60?c.zeroTo60+' s':'']]
@@ -854,25 +946,26 @@ function openSheet(c,mode){
  $('fix').classList.toggle('hide',true);$('fixLink').classList.toggle('hide',mode!=='scan');$('fixIn').value='';
  const A=$('hActs');
  if(mode==='scan')A.innerHTML=dup?'<button class="btn g" data-a="discard">Delete</button><button class="btn y" data-a="viewdup">View in garage</button>':'<button class="btn g" data-a="discard">Delete</button><button class="btn y" data-a="add">Add to collection</button>';
- else if(mode==='col')A.innerHTML='<button class="btn r" data-a="del">Delete</button><button class="btn g" data-a="versions">All versions</button><button class="btn y" data-a="close">Close</button>';
+ else if(mode==='col')A.innerHTML='<button class="btn r" data-a="del">Delete</button><button class="btn g" data-a="versions">Versions</button><button class="btn y" data-a="share">Share card</button>';
  else A.innerHTML='<button class="btn g" data-a="versions">See all versions</button><button class="btn y" data-a="close">Close</button>';
  A.dataset.mode=mode;if(!$('sheet').open)$('sheet').showModal();$('sheet').scrollTop=0;
  if(mode==='search'&&!(c.engine||c.hp||c.fact)){$('hSpec').innerHTML='<div><dt>Specs</dt><dd><span class="sload" style="display:inline-flex;margin:0"><i></i></span></dd></div>';$('hNote').textContent='Loading specs…';loadFull(c)}}
 $('fixLink').onclick=()=>{$('fix').classList.remove('hide');$('fixLink').classList.add('hide');$('fixIn').focus()};
 $('hActs').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
  if(a==='close')$('sheet').close();
+ if(a==='share'&&sheetCar){shareCard(sheetCar,b);return}
  if(a==='versions'&&sheetCar){const c=sheetCar;$('sheet').close();go('search');if(sMode!=='cars')sSeg('cars');
   if(!$('prof').classList.contains('hide'))$('profBack').click();
   $('sq').value=`${c.make} ${baseModel(c)||c.model}`.trim();runSearch()}
  if(a==='discard'){$('sheet').close();clearShot()}
  if(a==='viewdup'&&pending){const d=dupOf(pending);$('sheet').close();clearShot();if(d){go('col');openSheet(d,'col')}return}
  if(a==='add'&&pending&&dupOf(pending)){toast('Already in your garage');return}
- if(a==='add'&&pending){b.disabled=true;const loc=locP?await locP:null;const c={...pending,id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),photo:lastThumb,ts:Date.now(),...(loc?{loc}:{})};
+ if(a==='add'&&pending){b.disabled=true;const loc=locP?await locP:null;const c={...pending,id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),photo:lastThumb,ts:pendingTs||Date.now(),...(loc?{loc}:{})};
   try{await save(c);$('sheet').close();clearShot();toast(`Caught! ${nameOf(c)} added`)}catch(_){toast('Couldn’t save. Try again.');b.disabled=false}}
  if(a==='del'){if(!b.dataset.arm){b.dataset.arm=1;b.textContent='Tap to confirm';return}
   try{await removeIds([sheetCar.id]);$('sheet').close();toast('Deleted')}catch(_){toast('Couldn’t delete. Try again.')}}});
 let keepShot=false;
-$('sheet').addEventListener('close',()=>{if(!keepShot&&$('hActs').dataset.mode==='scan'&&pending&&!busy)clearShot();keepShot=false});
+$('sheet').addEventListener('close',()=>{if(reviewing){const id=reviewing;reviewing=null;pendingTs=0;qDel(id).then(async()=>{await updateQueue();if((await qAll()).some(i=>i.state==='ready'))setTimeout(reviewNext,450)})}if(!keepShot&&$('hActs').dataset.mode==='scan'&&pending&&!busy)clearShot();keepShot=false});
 // Tap anywhere outside the info page to close it (after a scan, that discards the car).
 $('sheet').addEventListener('click',e=>{const d=$('sheet'),r=d.getBoundingClientRect();
  if(e.target===d||e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right)d.close()});
