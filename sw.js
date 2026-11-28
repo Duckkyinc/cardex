@@ -1,6 +1,6 @@
 // Cardex service worker: opens instantly and offline, and keeps car photos,
 // map tiles and libraries on the phone so they load immediately the next time.
-const VERSION = 'v48';
+const VERSION = 'v49';
 const SHELL = 'cardex-shell-' + VERSION;
 const IMAGES = 'cardex-img';      // Wikipedia car photos
 const TILES = 'cardex-tiles';     // map tiles
