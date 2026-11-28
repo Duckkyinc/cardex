@@ -88,6 +88,9 @@ dialog#sheet{max-height:92dvh;overflow:hidden;overscroll-behavior:contain}
 .fixlink{font-size:13px;font-weight:700;color:var(--acctxt);white-space:nowrap}
 .qbtn{display:block;margin:14px auto 0;padding:10px 18px;border-radius:999px;background:var(--acc);color:#fff;font-weight:750;font-size:15px}
 .qbtn.wait{background:var(--panel);color:var(--mute);border:1px solid var(--line)}
+.qd{padding:14px 14px calc(16px + var(--bot));max-height:88dvh;overflow:auto}.qh{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}.qh b{font-size:20px}.qh .btn{min-height:40px}
+.ql{display:grid;gap:10px;margin-top:10px}.qi{display:grid;grid-template-columns:96px 1fr;gap:12px;align-items:center;background:var(--bg);border-radius:12px;padding:8px}
+.qi img{width:96px;height:72px;object-fit:cover;border-radius:8px}.qi small{color:var(--mute);display:block;margin-bottom:6px}.qi .row{display:flex;gap:8px}.qi .btn{min-height:38px;flex:1;font-size:14px}
 .live.ok{background:var(--acc);color:var(--accink)}
 .msg{position:absolute;left:12px;right:12px;bottom:12px;z-index:4;background:#000d;color:#fff;border-radius:14px;padding:12px 14px;font-size:15px}
 .msg b{display:block}
@@ -427,6 +430,7 @@ nav.tabs button[aria-current=page]::before{content:'';position:absolute;top:0;le
     <div class="acts"><button class="btn r" id="aOut">Log out</button><button class="btn y" id="aClose">Done</button></div>
   </div>
 </div></dialog>
+<dialog id="qDlg" aria-label="Saved photos"><div class="qd"><div class="qh"><b>Saved photos</b><button class="btn g" id="qClose" type="button">Done</button></div><p class="note" id="qInfo"></p><div class="ql" id="qList"></div></div></dialog>
 <dialog class="viewer" id="viewer" aria-label="Your photo"><img id="vImg" alt="Your photo"><button class="vclose" id="vClose" aria-label="Close">✕</button><button class="vsave" id="vSave" type="button">Save photo</button><div class="vcap" id="vCap"></div></dialog>
 <dialog id="iosDlg"><div class="sh">
   <h3 style="font-size:24px">Install Cardex</h3>
@@ -930,25 +934,48 @@ const qPut=it=>qRun('readwrite',s=>s.put(it));const qDel=id=>qRun('readwrite',s=
 async function queuePhoto(why){
  try{const loc=locP?await Promise.race([locP,new Promise(r=>setTimeout(()=>r(null),3000))]):null;
   await qPut({id:'q'+Date.now().toString(36),ts:Date.now(),img:await lastBlob.arrayBuffer(),full:lastFull?await lastFull.arrayBuffer():null,dark:!!lastDark,thumb:lastThumb,loc,state:'waiting',result:null});
-  clearShot();showMsg('Saved for later',why==='busy'?'Cardex’s free scans are maxed out right now. Your photo is saved and will scan by itself later.':'No signal right now. Cardex will scan this photo when you’re back online.')}
+  clearShot();
+  if(why==='busy')showMsg('Scanner is full for today','This isn’t your connection. Cardex’s free scanner hit its daily limit (it resets about 4 PM Pacific). Your photo is saved and will scan then.');
+  else if(navigator.onLine)showMsg('Couldn’t reach Cardex','Your photo is saved. Tap “saved photos” below to scan it again.');
+  else showMsg('Saved for later','No signal right now. Cardex will scan this photo when you’re back online.')}
  catch(_){clearShot();showMsg('Couldn’t save the photo','Your phone is out of space for Cardex. Try again when you have signal.')}
  updateQueue()}
 async function updateQueue(){const all=await qAll(),ready=all.filter(i=>i.state==='ready').length,wait=all.filter(i=>i.state==='waiting').length,b=$('qBtn');
  b.classList.toggle('hide',!ready&&!wait);b.classList.toggle('wait',!ready);
- b.textContent=ready?`${ready} saved car${ready>1?'s':''} ready. Tap to review`:`${wait} saved photo${wait>1?'s':''} waiting to scan`}
+ b.textContent=ready?`${ready} saved car${ready>1?'s':''} ready. Tap to review`:`${wait} saved photo${wait>1?'s':''}. Tap to see`}
+// Scan one saved photo. Returns 'ready', 'nocar', 'busy', 'offline', 'limit' or 'error'.
+async function scanSaved(it){
+ if(!navigator.onLine)return'offline';
+ let r;try{r=await ask('scan',{blob:new Blob([it.img],{type:'image/jpeg'}),full:it.full?new Blob([it.full],{type:'image/jpeg'}):null,dark:it.dark,hint:''})}
+ catch(e){return e&&e.code==='network'?'offline':e&&e.code==='rate_limited'?'busy':e&&e.code==='daily_limit'?'limit':'error'}
+ if(!r||r.is_car===false){await qDel(it.id);return'nocar'}
+ it.state='ready';it.result=norm(r);await qPut(it);return'ready'}
+const QMSG={offline:'No signal yet. It’ll scan when you’re back online.',busy:'Cardex’s free scans are maxed out right now (they reset around 4 PM Pacific). It’ll scan by itself after that.',
+ limit:'You’ve used today’s scans. It’ll scan tomorrow.',error:'That didn’t work. Try again in a bit.',nocar:'No real car was found in that photo, so it was removed.'};
+async function showSaved(){const all=await qAll();if(!all.length){$('qDlg').open&&$('qDlg').close();updateQueue();return}
+ const wait=all.filter(i=>i.state==='waiting').length;$('qInfo').textContent=wait?'These photos were saved because there was no signal or scans were maxed out. Tap Scan to try now.':'All set. Tap Review to add them.';
+ $('qList').innerHTML=all.map(it=>`<div class="qi" data-id="${esc(it.id)}"><img src="${esc(it.thumb||'')}" alt=""><div><small>${esc(new Date(it.ts).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))}${it.state==='ready'&&it.result?' · '+esc(nameOf(it.result)):''}</small>
+  <div class="row">${it.state==='ready'?'<button class="btn y" data-q="review">Review</button>':'<button class="btn y" data-q="scan">Scan</button>'}<button class="btn g" data-q="del">Delete</button></div></div></div>`).join('');
+ if(!$('qDlg').open)$('qDlg').showModal()}
+$('qClose').onclick=()=>$('qDlg').close();
+$('qDlg').addEventListener('click',async e=>{if(e.target===$('qDlg')){$('qDlg').close();return}
+ const b=e.target.closest('[data-q]');if(!b)return;const id=b.closest('.qi').dataset.id,it=(await qAll()).find(i=>i.id===id);if(!it)return showSaved();
+ if(b.dataset.q==='del'){await qDel(id);toast('Photo deleted');await updateQueue();return showSaved()}
+ if(b.dataset.q==='review'){$('qDlg').close();return reviewNext(id)}
+ b.disabled=true;b.textContent='Scanning…';const res=await scanSaved(it);await updateQueue();
+ if(res==='ready'){$('qDlg').close();return reviewNext(id)}
+ toast(QMSG[res]);showSaved()});
 async function processQueue(){if(qBusy||!navigator.onLine||!BASE)return;qBusy=true;
  try{for(const it of await qAll()){if(it.state!=='waiting')continue;
-   let r;try{r=await ask('scan',{blob:new Blob([it.img],{type:'image/jpeg'}),full:it.full?new Blob([it.full],{type:'image/jpeg'}):null,dark:it.dark,hint:''})}
-   catch(e){if(e&&(e.code==='network'||e.code==='rate_limited'))break;if(e&&e.code==='daily_limit'){toast('Out of scans for today. Saved photos will scan tomorrow.');break}continue}
-   if(!r||r.is_car===false){await qDel(it.id);toast('A saved photo had no real car in it, so it was removed');continue}
-   it.state='ready';it.result=norm(r);await qPut(it);updateQueue()}}
+   const res=await scanSaved(it);if(res==='offline'||res==='busy'||res==='limit')break;
+   if(res==='nocar')toast('A saved photo had no real car in it, so it was removed');updateQueue()}}
  finally{qBusy=false;updateQueue()}}
-async function reviewNext(){const it=(await qAll()).find(i=>i.state==='ready');if(!it){updateQueue();return}
+async function reviewNext(id){const all=await qAll(),it=(id&&all.find(i=>i.id===id&&i.state==='ready'))||all.find(i=>i.state==='ready');if(!it){updateQueue();return}
  if(tab!=='cam')go('cam');reviewing=it.id;pendingTs=it.ts;pending=it.result;lastThumb=it.thumb;locP=Promise.resolve(it.loc||null);
  lastBlob=new Blob([it.img],{type:'image/jpeg'});lastFull=it.full?new Blob([it.full],{type:'image/jpeg'}):null;lastDark=it.dark;
  await photos([pending]);openSheet(pending,'scan');
  $('hTier').textContent+=' · Taken '+new Date(it.ts).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}
-$('qBtn').onclick=()=>{if(!$('qBtn').classList.contains('wait'))reviewNext();else{toast('Trying to scan them now…');processQueue()}};
+$('qBtn').onclick=()=>showSaved();
 addEventListener('online',()=>processQueue());document.addEventListener('visibilitychange',()=>{if(!document.hidden)processQueue()});
 setTimeout(()=>{updateQueue();processQueue()},1500);setInterval(processQueue,10*60e3);
 
