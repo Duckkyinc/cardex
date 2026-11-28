@@ -668,22 +668,34 @@ async function askChain(env, prompt, image, long) {
 const httpErr = async (name, res) => Object.assign(new Error(name + ' ' + res.status + ' ' + (await res.text()).slice(0, 200)), { status: res.status });
 
 // Google Gemini (free tier from aistudio.google.com). Uses Google's "latest Flash" names so it keeps working as models change.
+// Every Gemini model has its own free daily allowance, so Cardex rotates through all of them (best first)
+// and remembers which ones are used up so it doesn't keep asking them.
+const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3-flash-preview',
+  'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest', 'gemini-flash-latest'];
+const gemRest = {};
 async function askGemini(env, prompt, image, long) {
-  const models = [env.GEMINI_MODEL, 'gemini-flash-latest', 'gemini-flash-lite-latest', 'gemma-4-27b-it'].filter(Boolean);
+  const models = [...new Set([env.GEMINI_MODEL, ...GEMINI_MODELS].filter(Boolean))];
   const parts = [{ text: prompt }];
   if (image) parts.push({ inline_data: { mime_type: 'image/jpeg', data: image } });
   let last;
   for (const model of models) {
+    if ((gemRest[model] || 0) > Date.now()) continue;
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
-      body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { temperature: 0.2, maxOutputTokens: long ? 4000 : 900, responseMimeType: 'application/json' } }),
+      body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { temperature: 0.2, maxOutputTokens: long ? 6000 : 2500, responseMimeType: 'application/json' } }),
     });
-    if (res.status === 404 || res.status === 400) { last = await httpErr('gemini', res); continue; }   // model name not available: try the next one
-    if (res.status === 429) { last = Object.assign(new Error('gemini quota'), { status: 429 }); continue; } // each model has its own free limit: try the next
+    if (res.status === 404 || res.status === 400) { gemRest[model] = Date.now() + 6 * 3600e3; last = await httpErr('gemini', res); continue; } // not available on this key
+    if (res.status === 429) {
+      const t = await res.text();
+      // a daily limit is used up until Google resets it; a per-minute limit clears in a minute
+      gemRest[model] = Date.now() + (/PerDay/i.test(t) ? 3600e3 : 60e3);
+      last = Object.assign(new Error('gemini quota'), { status: 429 }); continue;
+    }
+    if (res.status >= 500) { gemRest[model] = Date.now() + 60e3; last = await httpErr('gemini', res); continue; } // overloaded: try another
     if (!res.ok) throw await httpErr('gemini', res);
     const data = await res.json();
-    const text = (data.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
+    const text = (data.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
     if (text) return text;
     last = new Error('gemini empty ' + JSON.stringify(data.promptFeedback || data.candidates?.[0]?.finishReason || '').slice(0, 100));
   }
