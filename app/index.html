@@ -67,6 +67,8 @@ button{cursor:pointer;background:none;border:0;padding:0;touch-action:manipulati
 .zoomb{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);z-index:5;min-width:46px;height:34px;padding:0 12px;border-radius:999px;background:#000a;color:#fff;font-size:13px;font-weight:600;line-height:34px;border:1px solid #ffffff40;backdrop-filter:blur(6px)}
 .flashb{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:5;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:#000a;color:#fff;border:1px solid #ffffff40;backdrop-filter:blur(6px)}
 .flashb.on{background:#ffd60a;color:#111;border-color:#ffd60a}.flashb.on .x{display:none}
+.sh.simple #hSpec,.sh.simple #hFact,.sh.simple #hTier,.sh.simple #hMine,.sh.simple .disc{display:none}
+.sh.simple .price b{font-size:26px}.fixlink{display:none;margin:2px auto 0;font-size:14px;opacity:.8}.sh.simple .fixlink{display:block}.sh.simple .fix.hide{display:none}
 .live.ok{background:var(--acc);color:var(--accink)}
 .msg{position:absolute;left:12px;right:12px;bottom:12px;z-index:4;background:#000d;color:#fff;border-radius:14px;padding:12px 14px;font-size:15px}
 .msg b{display:block}
@@ -336,7 +338,7 @@ dialog.viewer::backdrop{background:#000}
 <dialog id="sheet"><div class="sh">
   <div class="cv" id="hHero"></div>
   <div class="top"><div><h3 id="hName"></h3><div class="yr" id="hYear"></div></div><span class="chip" id="hRare"></span></div>
-  <div class="price"><div><b id="hVal"></b><span>Value today (est.)</span></div><div><b id="hMsrp"></b><span>Price when new</span></div></div>
+  <div class="price"><div><b id="hVal"></b><span id="hValL">Value today (est.)</span></div><div><b id="hMsrp"></b><span id="hMsrpL">Price when new</span></div></div>
   <dl class="spec" id="hSpec"></dl>
   <div class="fact" id="hFact"></div>
   <div class="mine hide" id="hMine"><img id="hMineImg" alt="Your photo"><span id="hMineTxt"></span></div>
@@ -344,7 +346,8 @@ dialog.viewer::backdrop{background:#000}
   <div class="note" id="hNote"></div>
   <div class="acts" id="hActs"></div>
   <form class="fix hide" id="fix"><input class="field" id="fixIn" placeholder="Wrong car? Type what it is" aria-label="Correct the car"><button class="btn g" type="submit">Rescan</button></form>
-  <p class="note" style="margin:0">Prices are AI estimates in US dollars, not quotes.</p>
+  <button class="link fixlink" id="fixLink" type="button">Wrong car?</button>
+  <p class="note disc" style="margin:0">Prices are AI estimates in US dollars, not quotes.</p>
 </div></dialog>
 <dialog id="acctDlg"><div class="sh">
   <div id="acctOut">
@@ -816,13 +819,17 @@ function openSheet(c,mode){
  if(mine){$('hMineImg').src=c.photo;$('hMineTxt').textContent='Your catch'+(c.ts?', '+new Date(c.ts).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}):'')+(c.loc?' · pinned on your map':'')}
  const dup=mode==='scan'?dupOf(c):null;
  $('hNote').textContent=dup?`✓ Already in your garage${dup.ts?' (caught '+new Date(dup.ts).toLocaleDateString(undefined,{month:'short',day:'numeric'})+')':''}. Catch it in a different color to add another.`:mode==='scan'&&c.confidence?`Match confidence: ${c.confidence}`:mode==='search'&&owns(c)?'✓ Already in your collection':'';
- $('fix').classList.toggle('hide',mode!=='scan');$('fixIn').value='';
+ const simple=mode==='scan';$('sheet').querySelector('.sh').classList.toggle('simple',simple);
+ $('hValL').textContent=simple?'Worth now':'Value today (est.)';$('hMsrpL').textContent=simple?'Cost new':'Price when new';
+ if(simple){$('hYear').textContent=c.year||'';if(!dup)$('hNote').textContent=''}
+ $('fix').classList.toggle('hide',true);$('fixLink').classList.toggle('hide',mode!=='scan');$('fixIn').value='';
  const A=$('hActs');
  if(mode==='scan')A.innerHTML=dup?'<button class="btn g" data-a="discard">Discard</button><button class="btn y" data-a="viewdup">View in garage</button>':'<button class="btn g" data-a="discard">Discard</button><button class="btn y" data-a="add">Add to collection</button>';
  else if(mode==='col')A.innerHTML='<button class="btn r" data-a="del">Delete</button><button class="btn g" data-a="versions">All versions</button><button class="btn y" data-a="close">Close</button>';
  else A.innerHTML='<button class="btn g" data-a="versions">See all versions</button><button class="btn y" data-a="close">Close</button>';
  A.dataset.mode=mode;if(!$('sheet').open)$('sheet').showModal();$('sheet').scrollTop=0;
  if(mode==='search'&&!(c.engine||c.hp||c.fact)){$('hSpec').innerHTML='<dt>Specs</dt><dd><span class="sload" style="display:inline-flex;margin:0"><i></i></span></dd>';$('hNote').textContent='Loading specs…';loadFull(c)}}
+$('fixLink').onclick=()=>{$('fix').classList.remove('hide');$('fixLink').classList.add('hide');$('fixIn').focus()};
 $('hActs').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
  if(a==='close')$('sheet').close();
  if(a==='versions'&&sheetCar){const c=sheetCar;$('sheet').close();go('search');if(sMode!=='cars')sSeg('cars');
