@@ -631,7 +631,7 @@ async function startCam(){
   video.srcObject=stream;await video.play();video.classList.remove('hide');$('idle').classList.add('hide');(W.requestIdleCallback||(f=>setTimeout(f,600)))(()=>loadDet().then(liveLoop));return true}
  catch(_){stream=null;noLive=true;
   if(IN_CLAUDE){$('startCam').classList.add('hide');$('idleTxt').textContent='Tap the shutter to take a photo of a real car'}
-  else{$('idleTxt').textContent='Cardex needs your camera. Allow camera access in your browser settings, then try again.';$('startCam').textContent='Try again'}
+  else{$('idleTxt').textContent='Tap the shutter to take a photo of a real car';$('startCam').textContent='Turn on live camera'}
   return false}}
 function stopCam(){clearTimeout(liveT);$('live').classList.add('hide');if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;video.classList.add('hide');if($('shot').classList.contains('hide'))$('idle').classList.remove('hide')}}
 async function autoCam(){if(!isPhone)return;try{const p=await navigator.permissions?.query({name:'camera'});if(p&&p.state==='granted')startCam()}catch(_){}}
@@ -643,13 +643,19 @@ async function useFrame(src,w,h){
  lastThumb=canvasFrom(src,w,h,800).toDataURL('image/jpeg',.68);
  $('shot').src=big.toDataURL('image/jpeg',.8);$('shot').classList.remove('hide');$('idle').classList.add('hide');$('live').classList.add('hide');
  if(!IN_CLAUDE){busy=true;$('vf').classList.add('busy');await loadDet();const ok=await carIn(big,big.width,big.height);busy=false;$('vf').classList.remove('busy');
-  if(ok===false){clearShot();showMsg('No car spotted','Get the whole car in the frame and try again.');liveLoop();return}}
+  /* The on-phone check can miss real cars (close-ups, odd angles), so the AI makes the final call. */}
  scan('')}
 $('shutter').onclick=async()=>{
  if(!isPhone)return;
  if(busy)return;$('msg').classList.add('hide');
  if(stream&&video.videoWidth){useFrame(video,video.videoWidth,video.videoHeight);return}
- if(!noLive&&await startCam())return;
+ // Live camera not available here: open the phone's own camera right away (phones only allow this straight from a tap).
+ if(noLive&&!IN_CLAUDE){$('camIn').click();return}
+ if(await startCam()){
+  // Camera just turned on: let it focus for a moment, then take the photo.
+  busy=true;await new Promise(r=>setTimeout(r,900));busy=false;
+  if(stream&&video.videoWidth){useFrame(video,video.videoWidth,video.videoHeight);return}}
+ if(!IN_CLAUDE){showMsg('Live camera is off','Tap the shutter again to use your phone’s camera instead.');return}
  // Photos are only ever taken inside Cardex, so nothing is saved to the camera roll.
  // (The Claude preview can't use the live camera, so it falls back to the phone's camera there.)
  if(IN_CLAUDE)$('camIn').click();else showMsg('Camera is off','Allow camera access for Cardex in your browser settings, then tap Try again.')};
