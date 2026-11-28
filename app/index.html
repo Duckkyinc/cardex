@@ -68,17 +68,18 @@ button{cursor:pointer;background:none;border:0;padding:0;touch-action:manipulati
 .flashb{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:5;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:#000a;color:#fff;border:1px solid #ffffff40;backdrop-filter:blur(6px)}
 .flashb.on{background:#ffd60a;color:#111;border-color:#ffd60a}.flashb.on .x{display:none}
 /* Car screen fits on one screen, no scrolling: the photo shrinks to fit, everything else is compact. */
-dialog#sheet{height:92dvh;overflow:hidden}
-#sheet .sh{height:100%;display:flex;flex-direction:column;gap:9px;padding:12px 14px calc(12px + var(--bot));overflow:hidden}
+dialog#sheet{max-height:92dvh;overflow:hidden;overscroll-behavior:contain}
+#sheet .sh{max-height:92dvh;display:flex;flex-direction:column;gap:9px;padding:8px 14px calc(12px + var(--bot));overflow:hidden}
 #sheet .sh>*{flex:none}
-#sheet .sh>.cv,#sheet .sh>.myshot{flex:1 1 0;min-height:96px;aspect-ratio:auto;width:100%}
+#sheet .sh::before{content:'';flex:none;width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 2px}
+#sheet .sh>.cv,#sheet .sh>.myshot{flex:0 1 auto;height:clamp(90px,28dvh,300px);min-height:76px;aspect-ratio:auto;width:100%}
 #sheet .top h3{font-size:20px;line-height:1.15}#sheet .yr{margin-top:2px;font-size:14px}
 #sheet .price div{padding:7px 11px;border-radius:12px}#sheet .price b{font-size:19px}#sheet .price span{font-size:11.5px}
-#sheet dl.spec{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;font-size:13.5px}
+#sheet dl.spec{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;font-size:13.5px}#sheet dl.spec>.wide{grid-column:span 2}
 #sheet dl.spec>div{background:var(--bg);border-radius:10px;padding:5px 9px;min-width:0}
 #sheet dl.spec dt{font-size:11px}#sheet dl.spec dd{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#sheet .fact{font-size:13px;line-height:1.35;padding:7px 11px;border-radius:10px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-height:calc(2.7em + 14px)}
-@media (max-height:640px){#sheet .sh{gap:6px;padding-top:8px}#sheet .fact{-webkit-line-clamp:1;max-height:calc(1.35em + 14px)}#sheet .price b{font-size:17px}#sheet .disc{visibility:hidden}#sheet .top h3{font-size:18px}#sheet dl.spec>div{padding:3px 8px}#sheet .acts .btn{min-height:42px}}
+#sheet .fact{font-size:13px;line-height:18px;padding:7px 11px;border-radius:10px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-height:50px}
+@media (max-height:640px){#sheet .sh{gap:6px;padding-top:8px}#sheet .fact{display:block;white-space:nowrap;text-overflow:ellipsis;max-height:32px}#sheet .sh>.cv,#sheet .sh>.myshot{min-height:70px}#sheet .price b{font-size:17px}#sheet .disc{visibility:hidden}#sheet .top h3{font-size:18px}#sheet dl.spec>div{padding:3px 8px}#sheet .acts .btn{min-height:42px}}
 #sheet .fact.hide{display:none}
 #sheet .note{font-size:12px;line-height:1.3}
 #sheet #hTier,#sheet #hNote{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#sheet #hNote:empty{display:none}
@@ -805,8 +806,8 @@ async function scan(hint){
  finally{busy=false;$('shutter').disabled=false;$('vf').classList.remove('busy');liveLoop()}}
 
 /* ---------- detail sheet ---------- */
-function specRows(c){return[['Engine',c.engine],['Power',c.hp?c.hp+' hp':''],['Drivetrain',c.drivetrain],['Top speed',c.topSpeed?c.topSpeed+' mph':''],['0–60 mph',c.zeroTo60?c.zeroTo60+' s':''],['Made in',c.origin]]
- .filter(r=>r[1]).map(r=>`<div><dt>${esc(r[0])}</dt><dd style="text-transform:${r[0]==='Body'?'capitalize':'none'}">${esc(r[1])}</dd></div>`).join('')}
+function specRows(c){return[['Body',c.body],['Colour',c.color],['Power',c.hp?c.hp+' hp':''],['Drivetrain',c.drivetrain],['Engine',c.engine],['Top speed',c.topSpeed?c.topSpeed+' mph':''],['0–60 mph',c.zeroTo60?c.zeroTo60+' s':'']]
+ .filter(r=>r[1]).map(r=>`<div${r[0]==='Engine'?' class="wide"':''}><dt>${esc(r[0]==='Colour'?'Color':r[0])}</dt><dd style="text-transform:${r[0]==='Body'||r[0]==='Colour'?'capitalize':'none'}">${esc(r[1])}</dd></div>`).join('')}
 function tierNote(r){return{common:'Common: worth under $20k',uncommon:'Uncommon: worth $20k–$50k',rare:'Rare: worth $50k–$150k',epic:'Epic: worth $150k–$1M',legendary:'Legendary: worth $1M–$5M',mythic:'Mythic: worth $5M–$10M',divine:'Divine: worth $10M or more'}[r]}
 // Same car already caught? Same make and model, within a few model years (scans can guess the year a little differently).
 const nk=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
@@ -842,7 +843,7 @@ function openSheet(c,mode){
  $('hHero').outerHTML=shot?`<button class="myshot" id="hHero" aria-label="View your photo full screen"><img src="${c.photo}" alt="Your photo of this car"><span class="tag">Your catch${when?' · '+esc(when):''}</span><span class="exp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></span></button>`
   :cover(c,true).replace('class="cv"','class="cv" id="hHero"');
  if(shot)$('hHero').onclick=()=>{$('vImg').src=c.photo;$('vCap').textContent=nameOf(c)+(when?' · caught '+when:'')+(c.loc?' · pinned on your map':'');$('viewer').showModal()};
- $('hName').textContent=nameOf(c);$('hYear').textContent=c.db&&c.yearFrom?`Made ${c.yearFrom}–${c.yearTo>=new Date().getFullYear()?'today':c.yearTo}`:[c.year,c.trim,c.body&&c.body[0].toUpperCase()+c.body.slice(1)].filter(Boolean).join(' · ');
+ $('hName').textContent=nameOf(c);$('hYear').textContent=c.db&&c.yearFrom?`Made ${c.yearFrom}–${c.yearTo>=new Date().getFullYear()?'today':c.yearTo}`:[c.year,c.trim,c.origin&&'Made in '+c.origin].filter(Boolean).join(' · ');
  const r=rarOf(c);$('hHero').style.setProperty('--rbc',`var(--${r})`);$('hHero').classList.toggle('holo-b',r==='divine');$('hRare').classList.toggle('holo-f',r==='divine');$('hTier').textContent=tierNote(r)+(mode==='scan'&&c.confidence?` · Match: ${c.confidence}`:'');$('hRare').textContent=r;$('hRare').style.background=r==='divine'?'':`var(--${r}-bg)`;$('hRare').style.color=`var(--${r}-ink)`;
  $('hVal').textContent=money(c.value);$('hMsrp').textContent=money(c.msrpNew);$('hSpec').innerHTML=specRows(c);
  $('hFact').textContent=c.fact||'';$('hFact').classList.toggle('hide',!c.fact);
@@ -852,7 +853,7 @@ function openSheet(c,mode){
  $('hNote').textContent=dup?`✓ Already in your garage${dup.ts?' (caught '+new Date(dup.ts).toLocaleDateString(undefined,{month:'short',day:'numeric'})+')':''}. Catch it in a different color to add another.`:mode==='search'&&owns(c)?'✓ Already in your collection':'';
  $('fix').classList.toggle('hide',true);$('fixLink').classList.toggle('hide',mode!=='scan');$('fixIn').value='';
  const A=$('hActs');
- if(mode==='scan')A.innerHTML=dup?'<button class="btn g" data-a="discard">Discard</button><button class="btn y" data-a="viewdup">View in garage</button>':'<button class="btn g" data-a="discard">Discard</button><button class="btn y" data-a="add">Add to collection</button>';
+ if(mode==='scan')A.innerHTML=dup?'<button class="btn g" data-a="discard">Delete</button><button class="btn y" data-a="viewdup">View in garage</button>':'<button class="btn g" data-a="discard">Delete</button><button class="btn y" data-a="add">Add to collection</button>';
  else if(mode==='col')A.innerHTML='<button class="btn r" data-a="del">Delete</button><button class="btn g" data-a="versions">All versions</button><button class="btn y" data-a="close">Close</button>';
  else A.innerHTML='<button class="btn g" data-a="versions">See all versions</button><button class="btn y" data-a="close">Close</button>';
  A.dataset.mode=mode;if(!$('sheet').open)$('sheet').showModal();$('sheet').scrollTop=0;
@@ -872,7 +873,9 @@ $('hActs').addEventListener('click',async e=>{const b=e.target.closest('button')
   try{await removeIds([sheetCar.id]);$('sheet').close();toast('Deleted')}catch(_){toast('Couldn’t delete. Try again.')}}});
 let keepShot=false;
 $('sheet').addEventListener('close',()=>{if(!keepShot&&$('hActs').dataset.mode==='scan'&&pending&&!busy)clearShot();keepShot=false});
-$('sheet').addEventListener('click',e=>{if(e.target===$('sheet'))$('sheet').close()});
+// Tap anywhere outside the info page to close it (after a scan, that discards the car).
+$('sheet').addEventListener('click',e=>{const d=$('sheet'),r=d.getBoundingClientRect();
+ if(e.target===d||e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right)d.close()});
 $('vClose').onclick=()=>$('viewer').close();
 $('viewer').addEventListener('click',e=>{if(e.target===$('viewer'))$('viewer').close()});
 $('fix').addEventListener('submit',e=>{e.preventDefault();const h=$('fixIn').value.trim();if(h){keepShot=true;$('sheet').close();scan(h)}});
