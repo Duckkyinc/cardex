@@ -763,13 +763,18 @@ const noPhoto=c=>{if(!c||!('photo' in c))return c;const{photo,...x}=c;return x};
 async function save(c){if(tok)c._dirty=1;if(idb)await tx('readwrite',s=>s.put(c));cars=cars.filter(x=>x.id!==c.id).concat(c);renderCol();sync()}
 async function removeIds(ids){if(idb)for(const id of ids)await tx('readwrite',s=>s.delete(id));cars=cars.filter(c=>!ids.includes(c.id));
  if(tok)setDelQ([...new Set(delQ().concat(ids))]);renderCol();sync()}
+function pushedMap(){try{return JSON.parse(ls.get('cardex_pushed')||'{}')}catch(_){return{}}}
+function markPushed(id){const m=pushedMap(),now=Date.now();m[id]=now;for(const k in m)if(now-m[k]>6e5)delete m[k];ls.set('cardex_pushed',JSON.stringify(m))}
+function pushedRecent(){const m=pushedMap(),now=Date.now();return new Set(Object.keys(m).filter(k=>now-m[k]<6e5))}
 async function sync(){
  if(!tok||!BASE||syncing)return;syncing=true;syncErr='';status();
  try{
   let q=delQ();for(const id of q){await api('/cars/'+id,{method:'DELETE'});q=q.filter(x=>x!==id);setDelQ(q)}
-  for(const c of cars.filter(c=>c._dirty)){await api('/cars/'+c.id,{method:'PUT',body:JSON.stringify(clean(c))});delete c._dirty;if(idb)await tx('readwrite',s=>s.put(c))}
+  for(const c of cars.filter(c=>c._dirty)){await api('/cars/'+c.id,{method:'PUT',body:JSON.stringify(clean(c))});delete c._dirty;markPushed(c.id);if(idb)await tx('readwrite',s=>s.put(c))}
   const {cars:cloud=[]}=await api('/cars');const gone=new Set(delQ()),have=new Set(cloud.map(c=>c.id));
-  const merged=cloud.filter(c=>c&&c.id&&!gone.has(c.id)).map(noPhoto).concat(cars.filter(c=>c._dirty&&!have.has(c.id)));
+  // The account's list can lag a minute behind a save, so cars saved in the last 10 minutes are kept even if it doesn't show them yet.
+  const recent=pushedRecent(),cloudIds=new Set(cloud.map(c=>c&&c.id));
+  const merged=cloud.filter(c=>c&&c.id&&!gone.has(c.id)).map(noPhoto).concat(cars.filter(c=>!cloudIds.has(c.id)&&!gone.has(c.id)&&(c._dirty||recent.has(c.id))));
   if(idb)await tx('readwrite',s=>{s.clear();merged.forEach(c=>s.put(c))});cars=merged;renderCol();setTimeout(backfillPhotos,500);
  }catch(e){if(tok)syncErr='Couldn’t reach your account. Your cars are safe on this phone and will sync later.'}
  finally{syncing=false;status();if(tok&&!syncErr&&(cars.some(c=>c._dirty)||delQ().length))setTimeout(sync,800)}}
@@ -1244,7 +1249,7 @@ $('hActs').addEventListener('click',async e=>{const b=e.target.closest('button')
  if(a==='discard'){$('sheet').close();clearShot()}
  if(a==='viewdup'&&pending){const d=dupOf(pending);$('sheet').close();clearShot();if(d){go('col');openSheet(d,'col')}return}
  if(a==='add'&&pending&&dupOf(pending)){toast('Already in your garage');return}
- if(a==='add'&&pending){b.disabled=true;const loc=locP?await locP:null;const c={...pending,id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),ts:pendingTs||Date.now(),...(loc?{loc}:{})};
+ if(a==='add'&&pending){b.disabled=true;const loc=locP?await Promise.race([locP,new Promise(r=>setTimeout(()=>r(null),6000))]):null;const c={...pending,id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),ts:pendingTs||Date.now(),...(loc?{loc}:{})};
   try{await save(c);$('sheet').close();clearShot();toast(`Caught! ${nameOf(c)} added`)}catch(_){toast('Couldn’t save. Try again.');b.disabled=false}}
  if(a==='del'){if(!b.dataset.arm){b.dataset.arm=1;b.textContent='Tap to confirm';return}
   try{await removeIds([sheetCar.id]);$('sheet').close();toast('Deleted')}catch(_){toast('Couldn’t delete. Try again.')}}});
