@@ -257,6 +257,17 @@ dl.spec dt{color:var(--mute)}dl.spec dd{margin:0;font-weight:600}
 .pfshow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .pfshow .card h4{font-size:13px}.pfshow .card .mt{font-size:11.5px}.pfshow .card .bd{padding:7px 8px 8px}
 .pfbr{display:flex;flex-wrap:wrap;gap:6px}.pfbr span{padding:6px 10px;border-radius:8px;background:var(--panel2,#23272e);font-weight:700;font-size:13.5px}.pfbr span b{color:var(--mute);font-weight:700;margin-left:4px}
+.otiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
+.otiles div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:11px 12px}.otiles b{display:block;font-size:22px;font-weight:800;font-stretch:110%}.otiles span{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);font-weight:700}
+.orows{display:grid;gap:6px}
+.orow{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:14px}
+.orow b{font-variant-numeric:tabular-nums}.orow small{color:var(--mute)}
+.orow .ob{grid-column:1/-1;height:5px;border-radius:3px;background:var(--line);overflow:hidden}.orow .ob i{display:block;height:100%;background:var(--acc)}.orow .ob i.hot{background:#f59e0b}.orow .ob i.full{background:#ef4444}
+.otag{font-size:11px;font-weight:700;padding:2px 6px;border-radius:5px;background:#ef444433;color:#ff8a7a;margin-left:6px}
+.ochart{display:flex;align-items:flex-end;gap:4px;height:120px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 8px 22px;position:relative}
+.ochart div{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;position:relative}
+.ochart i{display:block;width:100%;border-radius:3px 3px 0 0;background:var(--acc);min-height:2px}.ochart i.t{background:#38bdf8}
+.ochart em{position:absolute;bottom:-17px;font-size:9.5px;font-style:normal;color:var(--mute)}.ochart s{text-decoration:none;font-size:9.5px;color:var(--mute);margin-bottom:2px}
 .dexlink{color:var(--acctxt);font-weight:700;padding:6px 0 6px 6px;white-space:nowrap}
 #dexDlg{height:92dvh}
 .dx{height:100%;display:flex;flex-direction:column;padding:14px 14px 0}
@@ -565,7 +576,17 @@ nav.tabs button[aria-current=page]::before{content:'';position:absolute;top:0;le
   <div class="grid" id="pfGrid"></div>
   <button class="btn g hide" id="pfMore" type="button" style="width:100%;margin-top:12px">Show more</button>
   <p class="note" id="pfNote" style="margin:14px 0 0"></p>
-  <div class="acts hide" id="pfMine" style="margin-top:12px"><button class="btn g" id="pfAcct" type="button">Account</button></div>
+  <div class="acts hide" id="pfMine" style="margin-top:12px"><button class="btn y hide" id="pfOwner" type="button">Owner dashboard</button><button class="btn g" id="pfAcct" type="button">Account</button></div>
+</div></dialog>
+<dialog id="ownDlg" aria-label="Owner dashboard"><div class="pf" id="own">
+  <div class="dxh"><div><h2>Dashboard</h2><p id="oSub">Loading…</p></div><button class="btn g" id="oClose" type="button">Done</button></div>
+  <div class="otiles" id="oTiles"></div>
+  <h4 class="pfh">Scans today</h4><div class="orows" id="oScan"></div>
+  <h4 class="pfh">Scans, last 14 days</h4><div class="ochart" id="oChart"></div>
+  <h4 class="pfh">AI used today <span style="text-transform:none;letter-spacing:0;font-weight:600">(Google resets at midnight Pacific)</span></h4><div class="orows" id="oAI"></div>
+  <h4 class="pfh">Search today</h4><div class="orows" id="oSearch"></div>
+  <p class="note" id="oNote" style="margin:16px 0 0"></p>
+  <button class="btn g" id="oRefresh" type="button" style="width:100%;margin-top:12px">Refresh</button>
 </div></dialog>
 <dialog id="dexDlg" aria-label="Cardex"><div class="dx"><div class="dxh"><div><h2 id="dxT"></h2><p id="dxS"></p></div><button class="btn g" id="dxClose" type="button">Done</button></div><div class="dxbar"><i id="dxBar"></i></div><div class="dxgrid" id="dxGrid"></div></div></dialog>
 <dialog id="qDlg" aria-label="Saved photos"><div class="qd"><div class="qh"><b>Saved photos</b><button class="btn g" id="qClose" type="button">Done</button></div><p class="note" id="qInfo"></p><div class="ql" id="qList"></div></div></dialog>
@@ -1500,10 +1521,30 @@ $('pfClose').onclick=()=>$('profDlg').close();
 $('pfAcct').onclick=()=>{$('acctOut').classList.add('hide');$('acctIn').classList.remove('hide');$('aHello').textContent='Hi, '+uname;status();$('acctDlg').showModal()};
 $('profDlg').addEventListener('click',e=>{if(e.target===$('profDlg')){$('profDlg').close();return}
  const b=e.target.closest('.card');if(!b)return;const c=pfCars[+b.dataset.i];if(c)openSheet(c,pfOwn?'col':'search')});
-const joinedAt={};
+const joinedAt={};let isOwnerAcct=false;
+$('pfOwner').onclick=()=>openOwner();
+$('oClose').onclick=()=>$('ownDlg').close();$('oRefresh').onclick=()=>openOwner();
+const MODEL_NAME=m=>({cf:'Cloudflare AI',mistral:'Mistral',groq:'Groq',openrouter:'OpenRouter',claude:'Claude'})[m]||m.replace(/^gemini-/,'Gemini ').replace(/^gemma-/,'Gemma ').replace(/-it$/,'').replace(/-/g,' ').replace(/\b(flash|lite|latest|preview)\b/g,w=>w[0].toUpperCase()+w.slice(1));
+async function openOwner(){const d=$('ownDlg');if(!d.open)d.showModal();$('oSub').textContent='Loading…';
+ let r;try{r=await api('/admin')}catch(e){$('oSub').textContent='Couldn’t load the dashboard. Try again.';return}
+ const days=r.days||[],t=days[days.length-1]||{},n=k=>t[k]||0;
+ $('oSub').textContent='Today ('+new Date().toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})+')';
+ $('oTiles').innerHTML=[[r.players,'Players'],[n('users'),'Active today'],[n('scan'),'Scans today'],[n('save'),'Cars saved today'],[n('signup'),'New players today'],[n('db')+n('search'),'Searches today']].map(([v,l])=>`<div><b>${(v||0).toLocaleString()}</b><span>${l}</span></div>`).join('');
+ const row=(label,v,extra='')=>`<div class="orow"><span>${label}${extra}</span><b>${(v||0).toLocaleString()}</b></div>`;
+ $('oScan').innerHTML=[['Cars identified','scan:ok'],['No car found','scan:nocar'],['Rejected (screen, toy, print)','scan:rejected'],['Scanner full','scan:full'],['Player hit daily cap','scan:limited'],['Errors','scan:error']].map(([l,k])=>row(l,n(k))).join('');
+ const mx=Math.max(1,...days.map(x=>x.scan||0));
+ $('oChart').innerHTML=days.map((x,i)=>`<div title="${x.day}: ${x.scan||0} scans"><s>${x.scan||''}</s><i class="${i===days.length-1?'t':''}" style="height:${(x.scan||0)/mx*100}%"></i><em>${+x.day.slice(8)}</em></div>`).join('');
+ const lim=r.limits||{},used=Object.keys(t).filter(k=>k.startsWith('m:')).map(k=>k.slice(2)),models=[...new Set([...Object.keys(lim),...used])];
+ $('oAI').innerHTML=models.filter(m=>lim[m]||n('m:'+m)).map(m=>{const u=n('m:'+m),L=lim[m],pct=L?Math.min(100,u/L*100):0,rest=r.resting&&r.resting[m];
+  return`<div class="orow"><span>${esc(MODEL_NAME(m))}${rest?'<span class="otag">used up</span>':''}</span><b>${u.toLocaleString()}${L?` <small>/ ${L.toLocaleString()}</small>`:''}</b>${L?`<div class="ob"><i class="${pct>=100||rest?'full':pct>75?'hot':''}" style="width:${rest?100:pct}%"></i></div>`:''}</div>`}).join('')||'<p class="note">No AI used yet today.</p>';
+ $('oSearch').innerHTML=[['Car database (no AI)','db'],['AI searches','search:ok'],['Price & specs looked up','car:ok'],['Answered from saved results','car:cached']].map(([l,k])=>row(l,n(k))).join('');
+ const capLeft=Object.entries(lim).filter(([m])=>!(r.resting||{})[m]).reduce((a,[m,L])=>a+Math.max(0,L-n('m:'+m)),0);
+ $('oNote').textContent=(r.stats?'':'Usage counting isn’t switched on yet on the server. ')+`About ${capLeft.toLocaleString()} free AI uses left today across all models. Counting started Nov 28, 2026, so earlier days show 0.`}
+
 async function openProfile(u){
  const own=!!tok&&u===uname,d=$('profDlg');$('pf').scrollTop=0;
  if(own){pfRender([...cars].sort(SORTS.rarity),true,u,joinedAt[u]);if(!d.open)d.showModal();
+  $('pfOwner').classList.toggle('hide',!isOwnerAcct);api('/me').then(r=>{isOwnerAcct=!!(r&&r.owner);$('pfOwner').classList.toggle('hide',!isOwnerAcct)}).catch(()=>{});
   if(!joinedAt[u])api('/u/'+encodeURIComponent(u)).then(r=>{if(r&&r.joined){joinedAt[u]=r.joined;if(d.open&&pfOwn)pfRender([...cars].sort(SORTS.rarity),true,u,r.joined)}}).catch(()=>{});return}
  pfRender([],false,u,0);$('pfSub').textContent='Loading…';$('pfShowW').classList.add('hide');$('pfGrid').innerHTML=Array(4).fill('<div class="sk"></div>').join('');$('pfNote').textContent='';if(!d.open)d.showModal();
  try{const r=await api('/u/'+encodeURIComponent(u));const list=(r.cars||[]).map(c=>({...norm(c),img:okImg(c.img)?c.img:'',imgL:okImg(c.imgL)?c.imgL:'',ts:c.ts})).sort(SORTS.rarity);
@@ -1631,7 +1672,7 @@ function swipeClose(d){let y0=0,x0=0,dy=0,t0=0,on=false,dead=false;
   if(dy>Math.min(140,d.offsetHeight*.25)||(fast&&dy>40)){d.style.transition='transform .2s ease-in';d.style.transform='translateY(100%)';setTimeout(()=>{d.close();d.style.transition='';d.style.transform=''},190)}
   else{d.style.transition='transform .22s ease-out';d.style.transform='';setTimeout(()=>{d.style.transition=''},230)}});
  d.addEventListener('touchcancel',()=>{on=false;d.style.transition='';d.style.transform=''})}
-['sheet','dexDlg','qDlg','acctDlg','iosDlg','profDlg'].forEach(id=>{const d=$(id);if(d)swipeClose(d)});
+['sheet','dexDlg','qDlg','acctDlg','iosDlg','profDlg','ownDlg'].forEach(id=>{const d=$(id);if(d)swipeClose(d)});
 
 /* ---------- install as an app (Android prompt, iPhone instructions) ---------- */
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;

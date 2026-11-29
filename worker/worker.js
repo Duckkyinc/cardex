@@ -68,6 +68,44 @@ function same(a, b) { // constant-time string compare
   return d === 0;
 }
 
+// ---------- owner stats (a Durable Object keeps the counts; only the owner can read them) ----------
+const pacificDay = (t = Date.now()) => new Date(t).toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
+async function track(env, ctx, request, ev) {
+  if (!env.STATS) return;
+  try {
+    const day = pacificDay();
+    let u = '';
+    if (request) { const ip = request.headers.get('CF-Connecting-IP') || ''; if (ip) u = (await sha256(ip + '|' + day)).slice(0, 12); }   // one-way, changes daily
+    const stub = env.STATS.get(env.STATS.idFromName('global'));
+    ctx.waitUntil(stub.fetch('https://stats/hit', { method: 'POST', body: JSON.stringify({ ...ev, day, u }) }).catch(() => {}));
+  } catch {}
+}
+export class Stats {
+  constructor(state) { this.s = state.storage; }
+  async fetch(req) {
+    const url = new URL(req.url);
+    if (url.pathname === '/hit') {
+      const e = await req.json();
+      const k = 'd:' + e.day, d = (await this.s.get(k)) || {};
+      const inc = n => { d[n] = (d[n] || 0) + 1; };
+      inc(e.t); if (e.r) inc(e.t + ':' + e.r); if (e.m) inc('m:' + e.m);
+      if (e.u) { const uk = 'u:' + e.day + ':' + e.u; if (!(await this.s.get(uk))) { await this.s.put(uk, 1); inc('users'); } }
+      await this.s.put(k, d);
+      if (Math.random() < 0.01) {   // forget daily visitor markers after 3 days
+        const old = await this.s.list({ prefix: 'u:', end: 'u:' + pacificDay(Date.now() - 3 * 864e5), limit: 500 });
+        if (old.size) await this.s.delete([...old.keys()]);
+      }
+      return new Response('ok');
+    }
+    if (url.pathname === '/days') {
+      const n = Math.min(60, +url.searchParams.get('n') || 14), out = [];
+      for (let i = n - 1; i >= 0; i--) { const day = pacificDay(Date.now() - i * 864e5); out.push({ day, ...((await this.s.get('d:' + day)) || {}) }); }
+      return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json' } });
+    }
+    return new Response('not found', { status: 404 });
+  }
+}
+
 export default {
   async fetch(request, env, ctx) {
     try { return await handle(request, env, ctx); }
@@ -101,6 +139,7 @@ async function handle(request, env, ctx) {
     const KV = env.CARDEX;
 
     // ---------- accounts ----------
+    function isOwner(env, u) { return !!u && String(env.OWNER_USERS || '').toLowerCase().split(',').map(s => s.trim()).filter(Boolean).includes(u); }
     async function startSession(username) {
       const token = randHex(32);
       await KV.put('s:' + await sha256(token), username, { expirationTtl: SESSION_TTL });
@@ -128,6 +167,7 @@ async function handle(request, env, ctx) {
         if (await KV.get('u:' + username)) return reply({ error: 'That username is taken' }, 409);
         const salt = randHex(16);
         await KV.put('u:' + username, JSON.stringify({ salt, hash: await hashPassword(password, salt), created: Date.now() }));
+        await track(env, ctx, request, { t: 'signup' });
         ctx.waitUntil(lim.use());
         return startSession(username);
       }
@@ -169,11 +209,25 @@ async function handle(request, env, ctx) {
       return reply({ username: name, joined: rec.created || 0, cars });
     }
 
+    if (path === '/admin' && request.method === 'GET') {
+      const username = KV ? await whoami() : null;
+      if (!username) return reply({ error: 'Please log in again' }, 401);
+      if (!isOwner(env, username)) return reply({ error: 'not found' }, 404);
+      let days = [];
+      if (env.STATS) { try { days = await (await env.STATS.get(env.STATS.idFromName('global')).fetch('https://stats/days?n=14')).json(); } catch {} }
+      let players = 0, cursor, pages = 0;
+      do { const pg = await KV.list({ prefix: 'u:', cursor, limit: 1000 }); players += pg.keys.length; cursor = pg.list_complete ? null : pg.cursor; } while (cursor && ++pages < 10);
+      const models = [...GEMINI_MODELS, ...GEMMA_MODELS], resting = {};
+      for (const m of models) if (await gemResting(m)) resting[m] = gemRest[m];
+      const limits = Object.fromEntries(models.map(m => [m, /^gemma/.test(m) ? 14400 : /lite/.test(m) ? 500 : 20]));
+      return reply({ players, days, resting, limits, stats: !!env.STATS, now: Date.now() });
+    }
+
     if (path === '/me' || path.startsWith('/cars')) {
       if (!KV) return reply({ error: 'Accounts are not set up on the server' }, 500);
       const username = await whoami();
       if (!username) return reply({ error: 'Please log in again' }, 401);
-      if (path === '/me') return reply({ username });
+      if (path === '/me') return reply({ username, owner: isOwner(env, username) });
 
       const prefix = `c:${username}:`;
       if (path === '/cars' && request.method === 'GET') {
@@ -201,6 +255,7 @@ async function handle(request, env, ctx) {
         if (!car || typeof car !== 'object' || Array.isArray(car)) return reply({ error: 'bad car' }, 400);
         car.id = id; delete car.photo; // players' own photos are never stored
         await KV.put(prefix + id, JSON.stringify(car));
+        await track(env, ctx, null, { t: 'save' });
         return reply({ ok: true });
       }
       if (request.method === 'DELETE') { await KV.delete(prefix + id); return reply({ ok: true }); }
@@ -212,6 +267,7 @@ async function handle(request, env, ctx) {
       const b = await readJson();
       const q = String(b?.query || '').trim().slice(0, 80);
       if (!q) return reply({ matched: false });
+      await track(env, ctx, request, { t: 'db' });
       try { return reply(await dbSearch(q, ctx, env)); }
       catch (e) { return reply({ matched: false, error: String(e && e.message || e).slice(0, 200) }); }
     }
@@ -246,13 +302,14 @@ async function handle(request, env, ctx) {
     const cacheKey = cacheId ? new Request('https://cardex-cache.local/v2/' + cacheId) : null;
     if (cacheKey) {
       const hit = await caches.default.match(cacheKey);
-      if (hit) return new Response(hit.body, { headers: { ...cors, 'content-type': 'application/json', 'x-cardex-cache': 'hit' } });
+      if (hit) { await track(env, ctx, request, { t: isSearch ? 'search' : 'car', r: 'cached' }); return new Response(hit.body, { headers: { ...cors, 'content-type': 'application/json', 'x-cardex-cache': 'hit' } }); }
     }
     // Fair use: each player (by internet address) gets a daily allowance so one person can't use up everyone's free AI.
     // Saved answers above don't count; only real AI work does.
     const kind = isSearch ? 'search' : isCar ? 'car' : 'scan';
     const limit = await dailyLimit(request, kind, env);
     if (limit.over) {
+      await track(env, ctx, request, { t: kind, r: 'limited' });
       return reply({ error: kind === 'scan' ? "You've used today's scans. Come back tomorrow!" : "You've hit today's search limit. Come back tomorrow!", code: 'daily_limit' }, 429);
     }
     // Stream search results line by line with the free AI so cars appear as soon as each one is written.
@@ -263,9 +320,11 @@ async function handle(request, env, ctx) {
       catch (e) { if (e && e.status === 429) return reply({ error: 'Cardex is busy right now. Try again later.' }, 429); /* fall through to the normal path */ }
     }
     let text;
+    const meta = {};
     try {
-      text = await askChain(env, prompt, image, isSearch || isCar);
+      text = await askChain(env, prompt, image, isSearch || isCar, meta);
     } catch (e) {
+      await track(env, ctx, request, { t: kind, r: e && e.status === 429 ? 'full' : 'error' });
       if (e && e.status === 429) return reply({ error: 'Cardex is busy right now. Try again later.' }, 429);
       return reply({ error: 'AI request failed', detail: String(e && e.message || e).slice(0, 300) }, 502);
     }
@@ -284,7 +343,7 @@ async function handle(request, env, ctx) {
       const unsure = (data.is_car === false && (!data.kind || data.kind === 'none')) || (data.is_car !== false && (!data.make || !data.model));
       if (unsure) {
         try {
-          const t2 = await askChain(env, SCAN(typeof body.hint === 'string' ? body.hint : '', true, body.dark === true), full || image, false);
+          const t2 = await askChain(env, SCAN(typeof body.hint === 'string' ? body.hint : '', true, body.dark === true), full || image, false, meta);
           const m2 = String(t2 || '').match(/\{[\s\S]*\}/);
           let d2; try { d2 = JSON.parse(m2 ? m2[0] : t2); } catch { d2 = salvageObject(t2); }
           const rank = d => !d ? -1 : d.is_car === false ? 0 : !(d.make && d.model) ? 1 : ({ low: 2, medium: 3, high: 4 })[d.confidence] || 2;
@@ -294,6 +353,7 @@ async function handle(request, env, ctx) {
       }
     }
     ctx.waitUntil(limit.use());   // only answers that worked count toward the player's daily allowance
+    await track(env, ctx, request, { t: kind, m: meta.model, r: kind !== 'scan' ? 'ok' : data.is_car === false ? (data.kind && data.kind !== 'none' ? 'rejected' : 'nocar') : 'ok' });
     if (cacheKey && ((Array.isArray(data.results) && data.results.length) || (isCar && (data.make || data.model)))) {
       ctx.waitUntil(caches.default.put(cacheKey, new Response(JSON.stringify(data), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=604800' } })));
     }
@@ -639,10 +699,10 @@ function titleCase(s) { return String(s).toLowerCase().replace(/\b[a-z]/g, c => 
 const restUntil = {};
 const resting = id => (restUntil[id] || 0) > Date.now();
 const rest = (id, ms) => { restUntil[id] = Date.now() + ms; };
-async function askChain(env, prompt, image, long) {
+async function askChain(env, prompt, image, long, meta = {}) {
   const chain = [];
   if (env.ANTHROPIC_API_KEY) chain.push(['claude', () => askClaude(env, prompt, image, long)]);
-  if (env.GEMINI_API_KEY) chain.push(['gemini', () => askGemini(env, prompt, image, long)]);
+  if (env.GEMINI_API_KEY) chain.push(['gemini', () => askGemini(env, prompt, image, long, null, meta)]);
   if (env.MISTRAL_API_KEY) chain.push(['mistral', () => askOpenAIStyle('mistral', 'https://api.mistral.ai/v1/chat/completions', env.MISTRAL_API_KEY,
     env.MISTRAL_MODEL || (image ? 'mistral-medium-latest' : 'mistral-small-latest'), prompt, image, long, true)]);
   if (env.GROQ_API_KEY) chain.push(['groq', () => askGroq(env, prompt, image, long)]);
@@ -654,7 +714,7 @@ async function askChain(env, prompt, image, long) {
     if (resting(id)) continue;
     try {
       const t = await run();
-      if (t && String(t).trim()) return t;
+      if (t && String(t).trim()) { if (id !== 'gemini') meta.model = id; return t; }
       throw new Error(id + ' returned nothing');
     } catch (e) {
       lastErr = e;
@@ -684,7 +744,7 @@ const gemRest = {};
 const restKey = m => new Request('https://cardex-cache.local/gemrest/' + m);
 async function gemResting(m) { if ((gemRest[m] || 0) > Date.now()) return true; const h = await caches.default.match(restKey(m)); if (!h) return false; const until = +(await h.text()) || 0; gemRest[m] = until; return until > Date.now(); }
 async function gemSetRest(ctx, m, ms) { const until = Date.now() + ms; gemRest[m] = until; try { await caches.default.put(restKey(m), new Response(String(until), { headers: { 'cache-control': 'public, max-age=' + Math.ceil(ms / 1000) } })); } catch {} }
-async function askGemini(env, prompt, image, long, ctx) {
+async function askGemini(env, prompt, image, long, ctx, meta = {}) {
   const all = [...new Set([env.GEMINI_MODEL, ...GEMINI_MODELS].filter(Boolean))];
   const gemma = [...new Set([env.GEMMA_MODEL, ...GEMMA_MODELS].filter(Boolean))];
   const models = image ? [...all, ...gemma] : [...gemma, ...all.filter(m => /lite/.test(m))];
@@ -714,7 +774,7 @@ async function askGemini(env, prompt, image, long, ctx) {
     if (!res.ok) throw await httpErr('gemini', res);
     const data = await res.json();
     const text = (data.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
-    if (text) return text;
+    if (text) { meta.model = model; return text; }
     last = new Error('gemini empty ' + JSON.stringify(data.promptFeedback || data.candidates?.[0]?.finishReason || '').slice(0, 100));
   }
   throw last || new Error('gemini failed');
