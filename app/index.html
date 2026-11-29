@@ -274,6 +274,53 @@ dialog.viewer::backdrop{background:#000}
 @keyframes holob{from{background-position:0 0,0% 0}to{background-position:0 0,100% 0}}
 @keyframes holof{from{background-position:0% 0}to{background-position:100% 0}}
 @media(prefers-reduced-motion:reduce){.holo-b,.holo-f,.pin.holo .pin-in,.pin.holo::after{animation:none}}
+/* ---------- rarity borders: each tier has its own frame ---------- */
+.bt-common,.bt-uncommon,.bt-rare,.bt-epic,.bt-exotic,.bt-mythic{border-color:transparent!important;background:linear-gradient(var(--inner,var(--panel)),var(--inner,var(--panel))) padding-box,var(--bg2) border-box;background-size:100% 100%,300% 300%}
+.sh .bt-common,.sh .bt-uncommon,.sh .bt-rare,.sh .bt-epic,.sh .bt-exotic,.sh .bt-mythic{--inner:light-dark(#eef0f3,#22262c)}
+.sh .myshot[class*=bt-]{--inner:var(--vf)}
+.bt-common{border-width:2px!important;--bg2:linear-gradient(135deg,#8b919b,#4b5059 50%,#8b919b)}
+.bt-uncommon{--bg2:linear-gradient(135deg,#86efac,#15803d 35%,#4ade80 55%,#166534 80%,#86efac)}
+.bt-rare{--bg2:linear-gradient(135deg,#bfe3ff,#1d6fd1 25%,#7cc4ff 45%,#0b4a99 65%,#5fb2ff 85%,#bfe3ff)}
+.bt-epic{--bg2:linear-gradient(120deg,#ff2e93,#a855f7,#ff6fd8,#7c3aed,#ff2e93);animation:bmove 5s ease-in-out infinite alternate}
+.bt-exotic{border-width:4px!important;--bg2:linear-gradient(120deg,#7a5200,#f2b300 18%,#fff3b0 30%,#d99a00 42%,#7a5200 55%,#ffd84d 70%,#fff8d6 80%,#b37d00 92%,#7a5200);animation:bmove 3.6s ease-in-out infinite alternate}
+.bt-mythic{border-width:4px!important;--bg2:linear-gradient(120deg,#1a0004,#c8102e 20%,#ff6a3d 32%,#ffd0a0 38%,#c8102e 50%,#3a0008 62%,#ff3b30 78%,#ff9a5c 88%,#1a0004);animation:bmove 2.6s ease-in-out infinite alternate}
+.card.holo-b{border-width:4px}
+.sh .cv[class*=" bt-"],.sh .myshot[class*=" bt-"]{border-color:transparent!important;background:linear-gradient(var(--inner),var(--inner)) padding-box,var(--bg2) border-box!important;background-size:100% 100%,300% 300%!important}
+@keyframes bmove{from{background-position:0 0,0% 50%}to{background-position:0 0,100% 50%}}
+@media(prefers-reduced-motion:reduce){.bt-epic,.bt-exotic,.bt-mythic{animation:none}}
+/* ---------- rarity feel: each tier steps up ---------- */
+.card{--tc:var(--rbc,var(--line))}
+.card .rib{position:absolute;top:7px;left:7px;z-index:2;padding:3px 7px;border-radius:5px;font-size:10px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;background:var(--rb,#0008);color:var(--ri,#fff);box-shadow:0 1px 4px #0005;line-height:1.2}
+.card.t-common .rib{background:#000a;color:#d6d9de}
+.card.t-common{border-width:2px}
+.card.t-rare{box-shadow:0 0 0 1px color-mix(in srgb,var(--tc) 40%,transparent),0 0 12px color-mix(in srgb,var(--tc) 30%,transparent)}
+.card.t-epic,.card.t-exotic,.card.t-mythic,.card.t-divine{box-shadow:0 0 16px color-mix(in srgb,var(--tc) 45%,transparent)}
+.card.t-epic .bd,.card.t-exotic .bd,.card.t-mythic .bd{background:linear-gradient(180deg,color-mix(in srgb,var(--tc) 22%,transparent),color-mix(in srgb,var(--tc) 6%,transparent))}
+.card.t-exotic h4,.card.t-mythic h4{color:color-mix(in srgb,var(--tc) 55%,#fff)}
+.card.t-divine{box-shadow:0 0 18px #a78bfa66,0 0 30px #38bdf833}
+.card.t-divine .bd{background:linear-gradient(100deg,#f7c94826,#ff6fae26,#a78bfa26,#38bdf826)}
+/* light sweep across Exotic and up */
+.card.t-exotic::after,.card.t-mythic::after,.card.t-divine::after{content:"";position:absolute;inset:-20% auto -20% 0;width:45%;z-index:3;pointer-events:none;background:linear-gradient(100deg,transparent,#ffffff55 50%,transparent);transform:translateX(-160%) skewX(-18deg);animation:sweep 4.5s ease-in-out infinite}
+.card.t-mythic::after{animation-duration:3.4s}.card.t-divine::after{animation-duration:2.8s;background:linear-gradient(100deg,transparent,#ffffff77 50%,transparent)}
+@keyframes sweep{0%,55%{transform:translateX(-160%) skewX(-18deg)}100%{transform:translateX(330%) skewX(-18deg)}}
+/* Mythic: slow pulsing glow */
+.card.t-mythic{animation:mpulse 2.4s ease-in-out infinite}
+@keyframes mpulse{0%,100%{box-shadow:0 0 12px color-mix(in srgb,var(--tc) 40%,transparent)}50%{box-shadow:0 0 24px color-mix(in srgb,var(--tc) 75%,transparent)}}
+/* sparkles on Mythic and Divine */
+.card .spk{position:absolute;z-index:2;width:10px;height:10px;pointer-events:none;background:#fff;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);animation:twinkle 2.2s ease-in-out infinite;opacity:0}
+.card .spk.a{top:12%;right:10%}.card .spk.b{top:46%;right:26%;width:7px;height:7px;animation-delay:.8s}.card .spk.c{top:30%;left:18%;width:8px;height:8px;animation-delay:1.5s}
+@keyframes twinkle{0%,100%{opacity:0;transform:scale(.4) rotate(0)}50%{opacity:1;transform:scale(1) rotate(45deg)}}
+/* big card in the info sheet glows too */
+.sh .glow-rare{box-shadow:0 0 14px color-mix(in srgb,var(--rbc) 35%,transparent)}
+.sh .glow-hi{box-shadow:0 0 22px color-mix(in srgb,var(--rbc) 55%,transparent)}
+/* rarity breakdown strip in the garage */
+.rbar{display:flex;gap:4px;margin:-4px 0 14px}
+.rbar button{flex:1;min-width:0;display:grid;justify-items:center;gap:3px;padding:7px 0 6px;border-radius:8px;background:var(--panel);border:1px solid var(--line);font-size:15px;font-weight:800;line-height:1}
+.rbar button i{width:70%;height:4px;border-radius:2px;background:var(--c)}
+.rbar button span{font-size:8.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);font-weight:700}
+.rbar button.z{opacity:.38}.rbar button.on{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.rbar button.dv i{background:var(--holo);background-size:200% 100%;animation:holof 3s linear infinite}
+@media(prefers-reduced-motion:reduce){.card::after,.card.t-mythic,.card .spk{animation:none!important}.card::after{display:none}}
 .inst{display:flex;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:10px 10px 10px 12px;margin:0 auto 14px;max-width:520px}
 .inst img{border-radius:11px;flex:none}
 .inst:not(.hide)+.vf{max-height:calc(100dvh - 330px - var(--top) - var(--bot))}.inst span{flex:1;display:grid}.inst b{font-size:15px}.inst small{font-size:13px;color:var(--mute);line-height:1.35}
@@ -367,6 +414,7 @@ nav.tabs button[aria-current=page]::before{content:'';position:absolute;top:0;le
     <div class="stat"><b id="sValue">$0</b><span>Value</span></div>
     <div class="stat"><b id="sRare">–</b><span>Rarest</span></div>
   </div>
+  <div class="rbar hide" id="rBar" aria-label="Cars by rarity"></div>
   <div class="bar">
     <input class="field" id="q" type="search" placeholder="Filter" aria-label="Filter collection">
     <select class="field" id="sort" aria-label="Sort">
@@ -1093,7 +1141,7 @@ async function loadFull(c){
  if(!c.value&&n.value){c.value=n.value;c.rarity=tierOf(n.value)}if(!c.msrpNew&&n.msrpNew)c.msrpNew=n.msrpNew;
  if(c.db){const i=results.indexOf(c),el=document.querySelector(`#sGrid .card[data-i="${i}"]`);if(el)el.outerHTML=card(c,i,false,false)}
  if(sheetCar===c&&$('sheet').open){const r2=rarOf(c);$('hRare').textContent=r2;$('hRare').style.background=r2==='divine'?'':`var(--${r2}-bg)`;$('hRare').style.color=`var(--${r2}-ink)`;
-  $('hVal').textContent=money(c.value);$('hMsrp').textContent=money(c.msrpNew);$('hTier').textContent=tierNote(r2);$('hHero').style.setProperty('--rbc',`var(--${r2})`)}
+  $('hVal').textContent=money(c.value);$('hMsrp').textContent=money(c.msrpNew);$('hTier').textContent=tierNote(r2);heroTier(r2)}
  if(sheetCar===c&&$('sheet').open){$('hSpec').innerHTML=specRows(c);$('hFact').textContent=c.fact||'';$('hFact').classList.toggle('hide',!c.fact);if(!c.db)$('hYear').textContent=[c.year,c.trim].filter(Boolean).join(' · ');if($('hNote').textContent==='Loading specs…')$('hNote').textContent=owns(c)?'✓ Already in your collection':''}}
 function openSheet(c,mode){
  sheetCar=c;const shot=mode==='col'&&okData(c.photo);
@@ -1104,7 +1152,7 @@ function openSheet(c,mode){
  $('hName').textContent=nameOf(c);$('hYear').textContent=c.db&&c.yearFrom?`Made ${c.yearFrom}–${c.yearTo>=new Date().getFullYear()?'today':c.yearTo}`:yearLine(c);
  const yp=$('hYearPick');yp.classList.add('hide');
  if(!yp.classList.contains('hide')){yp.innerHTML='<option value="">Exact year?</option>'+Array.from({length:c.yearTo-c.yearFrom+1},(_,i)=>c.yearTo-i).map(y=>`<option>${y}</option>`).join('');yp.value=''}
- const r=rarOf(c);$('hHero').style.setProperty('--rbc',`var(--${r})`);$('hHero').classList.toggle('holo-b',r==='divine');$('hRare').classList.toggle('holo-f',r==='divine');$('hTier').textContent=tierNote(r)+(mode==='scan'&&c.confidence?` · Match: ${c.confidence}`:'');$('hRare').textContent=r;$('hRare').style.background=r==='divine'?'':`var(--${r}-bg)`;$('hRare').style.color=`var(--${r}-ink)`;
+ const r=rarOf(c);heroTier(r);$('hRare').classList.toggle('holo-f',r==='divine');$('hTier').textContent=tierNote(r)+(mode==='scan'&&c.confidence?` · Match: ${c.confidence}`:'');$('hRare').textContent=r;$('hRare').style.background=r==='divine'?'':`var(--${r}-bg)`;$('hRare').style.color=`var(--${r}-ink)`;
  $('hVal').textContent=money(c.value);$('hMsrp').textContent=money(c.msrpNew);$('hSpec').innerHTML=specRows(c);
  $('hFact').textContent=c.fact||'';$('hFact').classList.toggle('hide',!c.fact);
  const mine=false;$('hMine').classList.toggle('hide',true);
@@ -1160,7 +1208,8 @@ function colMatch(c){const r=$('cRar').value,m=$('cMake').value,b=$('cBody').val
  if(b&&(c.body||'').toLowerCase()!==b)return false;
  if(e!==''){const y=parseInt(c.year)||0,d=+e;if(!y||(d===0?y>=1960:(y<d||y>d+9)))return false}
  return true}
-function card(c,i,selMode,eager){const r=rarOf(c),unk=c.db&&!c.value;return`<button class="card${selMode&&sel.has(c.id)?' on':''}${r==='divine'?' holo-b':''}" data-i="${i}" style="--rbc:${unk?'var(--line)':`var(--${r})`}">${selMode?'<span class="tick">✓</span>':''}${cover(c,false,eager)}
+function heroTier(r){const h=$('hHero');if(!h)return;h.style.setProperty('--rbc',`var(--${r})`);[...h.classList].forEach(k=>{if(/^(bt-|glow-)/.test(k))h.classList.remove(k)});h.classList.toggle('holo-b',r==='divine');if(r!=='divine')h.classList.add('bt-'+r);if(RANK[r]>=2)h.classList.add(RANK[r]>=4?'glow-hi':'glow-rare')}
+function card(c,i,selMode,eager){const r=rarOf(c),unk=c.db&&!c.value,hi=!unk&&RANK[r]>=5;return`<button class="card${selMode&&sel.has(c.id)?' on':''}${r==='divine'?' holo-b':''}${unk?'':' t-'+r+(r==='divine'?'':' bt-'+r)}" data-i="${i}" style="--rbc:${unk?'var(--line)':`var(--${r})`}">${selMode?'<span class="tick">✓</span>':''}${unk?'':`<span class="rib${r==='divine'?' holo-f':''}" style="--rb:var(--${r}-bg);--ri:var(--${r}-ink)">${r}</span>`}${hi?'<i class="spk a"></i><i class="spk b"></i><i class="spk c"></i>':''}${cover(c,false,eager)}
  <div class="bd"><h4>${esc(nameOf(c))}</h4><div class="mt"><span><i class="dot${r==='divine'?' holo-f':''}"${r==='divine'?'':` style="background:${unk?'var(--line)':`var(--${r}-bg)`}"`}></i>${esc(c.db&&c.yearFrom&&c.yearTo&&c.yearFrom!==c.yearTo?`${c.yearFrom}–${c.yearTo>=new Date().getFullYear()?'now':c.yearTo}`:c.year)}</span><b>${unk?'':esc(short(c.value))}</b></div></div></button>`}
 let view=[];
 function renderCol(){
@@ -1180,10 +1229,14 @@ function renderCol(){
  $('sCount').textContent=cars.length;$('camCount').textContent=cars.length?cars.length+' caught':'';
  $('sValue').textContent=short(cars.reduce((t,c)=>t+(c.value||0),0));
  const top=[...cars].sort(SORTS.rarity)[0];$('sRare').textContent=top?top.model||top.make:'–';fitStats();
+ const cnt={};cars.forEach(c=>{const k=rarOf(c);cnt[k]=(cnt[k]||0)+1});const curR=$('cRar').value;
+ $('rBar').classList.toggle('hide',!cars.length);
+ $('rBar').innerHTML=Object.keys(RANK).map(k=>`<button type="button" data-r="${k}" class="${cnt[k]?'':'z'}${curR===k?' on':''}${k==='divine'?' dv':''}" style="--c:var(--${k})" aria-label="${k}: ${cnt[k]||0}">${cnt[k]||0}<i></i><span>${k==='uncommon'?'Uncom.':k}</span></button>`).join('');
  sel.forEach(id=>{if(!cars.some(c=>c.id===id))sel.delete(id)});$('selN').textContent=sel.size+' selected';$('selDel').disabled=!sel.size;
  $('selBtn').classList.toggle('hide',!cars.length&&!selecting);
 }
 $('q').addEventListener('input',()=>{page=0;renderCol()});
+$('rBar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const r=b.dataset.r;$('cRar').value=$('cRar').value===r?'':r;page=0;renderCol()});
 C_FILTERS.forEach(id=>$(id).addEventListener('change',()=>{page=0;renderCol()}));
 $('cClear').onclick=()=>{C_FILTERS.forEach(id=>$(id).value='');$('q').value='';page=0;renderCol()};$('sort').addEventListener('change',()=>{page=0;renderCol()});
 $('prev').onclick=()=>{page--;renderCol();scrollTo(0,0)};$('next').onclick=()=>{page++;renderCol();scrollTo(0,0)};
