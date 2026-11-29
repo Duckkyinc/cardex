@@ -280,15 +280,15 @@ dialog.viewer::backdrop{background:#000}
 .sh .bt-common,.sh .bt-uncommon,.sh .bt-rare,.sh .bt-epic,.sh .bt-exotic,.sh .bt-mythic{--inner:light-dark(#eef0f3,#22262c)}
 .sh .myshot[class*=bt-]{--inner:var(--vf)}
 .bt-common{border-width:2px!important;--bg2:linear-gradient(135deg,#8b919b,#4b5059 50%,#8b919b)}
-.bt-uncommon{--bg2:linear-gradient(135deg,#86efac,#15803d 35%,#4ade80 55%,#166534 80%,#86efac)}
-.bt-rare{--bg2:linear-gradient(135deg,#bfe3ff,#1d6fd1 25%,#7cc4ff 45%,#0b4a99 65%,#5fb2ff 85%,#bfe3ff)}
+.bt-uncommon{--bg2:linear-gradient(135deg,#86efac,#15803d 35%,#4ade80 55%,#166534 80%,#86efac);animation:bmove 7s ease-in-out infinite alternate}
+.bt-rare{--bg2:linear-gradient(135deg,#bfe3ff,#1d6fd1 25%,#7cc4ff 45%,#0b4a99 65%,#5fb2ff 85%,#bfe3ff);animation:bmove 6s ease-in-out infinite alternate}
 .bt-epic{--bg2:linear-gradient(120deg,#ff2e93,#a855f7,#ff6fd8,#7c3aed,#ff2e93);animation:bmove 5s ease-in-out infinite alternate}
 .bt-exotic{border-width:4px!important;--bg2:linear-gradient(120deg,#7a5200,#f2b300 18%,#fff3b0 30%,#d99a00 42%,#7a5200 55%,#ffd84d 70%,#fff8d6 80%,#b37d00 92%,#7a5200);animation:bmove 3.6s ease-in-out infinite alternate}
 .bt-mythic{border-width:4px!important;--bg2:linear-gradient(120deg,#1a0004,#c8102e 20%,#ff6a3d 32%,#ffd0a0 38%,#c8102e 50%,#3a0008 62%,#ff3b30 78%,#ff9a5c 88%,#1a0004);animation:bmove 2.6s ease-in-out infinite alternate}
 .card.holo-b{border-width:4px}
 .sh .cv[class*=" bt-"],.sh .myshot[class*=" bt-"]{border-color:transparent!important;background:linear-gradient(var(--inner),var(--inner)) padding-box,var(--bg2) border-box!important;background-size:100% 100%,300% 300%!important}
 @keyframes bmove{from{background-position:0 0,0% 50%}to{background-position:0 0,100% 50%}}
-@media(prefers-reduced-motion:reduce){.bt-epic,.bt-exotic,.bt-mythic{animation:none}}
+@media(prefers-reduced-motion:reduce){.bt-uncommon,.bt-rare,.bt-epic,.bt-exotic,.bt-mythic{animation:none}}
 /* ---------- rarity feel: each tier steps up ---------- */
 .card{--tc:var(--rbc,var(--line))}
 .card .rib{position:absolute;top:7px;left:7px;z-index:2;padding:3px 7px;border-radius:5px;font-size:10px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;background:var(--rb,#0008);color:var(--ri,#fff);box-shadow:0 1px 4px #0005;line-height:1.2}
