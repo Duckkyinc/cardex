@@ -306,7 +306,7 @@ dialog.viewer::backdrop{background:#000}
 .card.t-mythic::after{animation-duration:3.4s}.card.t-divine::after{animation-duration:2.8s;background:linear-gradient(100deg,transparent,#ffffff77 50%,transparent)}
 @keyframes sweep{0%,55%{transform:translateX(-160%) skewX(-18deg)}100%{transform:translateX(330%) skewX(-18deg)}}
 /* Mythic: slow pulsing glow */
-.card.t-mythic{animation:mpulse 2.4s ease-in-out infinite}
+.card.t-mythic{animation:bmove 2.6s ease-in-out infinite alternate,mpulse 2.4s ease-in-out infinite}
 @keyframes mpulse{0%,100%{box-shadow:0 0 12px color-mix(in srgb,var(--tc) 40%,transparent)}50%{box-shadow:0 0 24px color-mix(in srgb,var(--tc) 75%,transparent)}}
 /* sparkles on Mythic and Divine */
 .card .spk{position:absolute;z-index:2;width:10px;height:10px;pointer-events:none;background:#fff;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);animation:twinkle 2.2s ease-in-out infinite;opacity:0}
@@ -1218,7 +1218,7 @@ function colMatch(c){const r=$('cRar').value,m=$('cMake').value,b=$('cBody').val
  if(e!==''){const y=parseInt(c.year)||0,d=+e;if(!y||(d===0?y>=1960:(y<d||y>d+9)))return false}
  return true}
 function heroTier(r){const h=$('hHero');if(!h)return;h.style.setProperty('--rbc',`var(--${r})`);[...h.classList].forEach(k=>{if(/^(bt-|glow-)/.test(k))h.classList.remove(k)});h.classList.toggle('holo-b',r==='divine');if(r!=='divine')h.classList.add('bt-'+r);if(RANK[r]>=2)h.classList.add(RANK[r]>=4?'glow-hi':'glow-rare')}
-function card(c,i,selMode,eager){const r=rarOf(c),unk=c.db&&!c.value,hi=!unk&&RANK[r]>=5;return`<button class="card${selMode&&sel.has(c.id)?' on':''}${r==='divine'?' holo-b':''}${unk?'':' t-'+r+(r==='divine'?'':' bt-'+r)}" data-i="${i}" style="--rbc:${unk?'var(--line)':`var(--${r})`}">${selMode?'<span class="tick">✓</span>':''}${unk?'':`<span class="rib${r==='divine'?' holo-f':''}" style="--rb:var(--${r}-bg);--ri:var(--${r}-ink)">${r}</span>`}${hi?'<i class="spk a"></i><i class="spk b"></i><i class="spk c"></i>':''}${cover(c,false,eager)}
+function card(c,i,selMode,eager){const r=rarOf(c),unk=c.db&&!c.value,hi=!unk&&RANK[r]>=5;return`<button class="card${selMode&&sel.has(c.id)?' on':''}${r==='divine'?' holo-b':''}${unk?'':' t-'+r+(r==='divine'?'':' bt-'+r)}" data-i="${i}" style="--rbc:${unk?'var(--line)':`var(--${r})`}">${selMode?'<span class="tick">✓</span>':''}${hi?'<i class="spk a"></i><i class="spk b"></i><i class="spk c"></i>':''}${cover(c,false,eager)}
  <div class="bd"><h4>${esc(nameOf(c))}</h4><div class="mt"><span><i class="dot${r==='divine'?' holo-f':''}"${r==='divine'?'':` style="background:${unk?'var(--line)':`var(--${r}-bg)`}"`}></i>${esc(c.db&&c.yearFrom&&c.yearTo&&c.yearFrom!==c.yearTo?`${c.yearFrom}–${c.yearTo>=new Date().getFullYear()?'now':c.yearTo}`:c.year)}</span><b>${unk?'':esc(short(c.value))}</b></div></div></button>`}
 let view=[];
 function renderCol(){
