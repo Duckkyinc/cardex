@@ -1214,6 +1214,21 @@ const C_FILTERS=['cRar','cMake','cBody','cEra'];
 function fillMakes(){const sel=$('cMake'),cur=sel.value,n={};cars.forEach(c=>{const m=(c.make||'').trim();if(m)n[m]=(n[m]||0)+1});
  const ms=Object.keys(n).sort((a,b)=>a.localeCompare(b));
  sel.innerHTML='<option value="">Any brand</option>'+ms.map(m=>`<option value="${esc(m)}">${esc(m)} (${n[m]})</option>`).join('');sel.value=ms.includes(cur)?cur:''}
+// "3/42 Porsches": distinct models of the brand you've caught, out of every model the brand has made.
+const BRAND_N={};
+const plural=m=>/[sxz]$/i.test(m)?m:m+'s';
+const normM=m=>String(m||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+function brandHave(mk,list){const mine=cars.filter(c=>(c.make||'').trim()===mk),got=new Set();
+ mine.forEach(c=>{const n=normM(c.model);const hit=list&&list.filter(x=>x&&(n===x||n.startsWith(x+' '))).sort((a,b)=>b.length-a.length)[0];got.add(hit||n.split(' ')[0]||n)});return got.size}
+async function brandTotal(mk){if(BRAND_N[mk])return BRAND_N[mk];
+ try{const k='cdx-bn-'+mk,c=JSON.parse(localStorage.getItem(k)||'null');if(c&&Date.now()-c.t<7*864e5)return BRAND_N[mk]=c}catch(_){}
+ if(IN_CLAUDE||!BASE||!navigator.onLine)return null;
+ try{const r=await fetch(BASE+'/db',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({query:mk})}).then(r=>r.json());
+  if(!r||!r.matched||!Array.isArray(r.results)||!r.results.length)return null;
+  const v={n:r.results.length,list:r.results.map(m=>normM(tidy(String(m.model||'')))),t:Date.now()};
+  try{localStorage.setItem('cdx-bn-'+mk,JSON.stringify(v))}catch(_){}return BRAND_N[mk]=v}catch(_){return null}}
+function brandLine(mk,worth){const el=$('cShown'),show=b=>{const have=brandHave(mk,b&&b.list);el.textContent=b?`${Math.min(have,b.n)}/${b.n} ${plural(mk)}${worth}`:`${have} ${have===1?'model':'models'} of ${mk}${worth}`};
+ const b=BRAND_N[mk];show(b);if(!b)brandTotal(mk).then(v=>{if(v&&$('cMake').value===mk)show(v)})}
 function colMatch(c){const r=$('cRar').value,m=$('cMake').value,b=$('cBody').value,e=$('cEra').value;
  if(r&&rarOf(c)!==r)return false;if(m&&(c.make||'').trim()!==m)return false;
  if(b&&(c.body||'').toLowerCase()!==b)return false;
@@ -1230,10 +1245,8 @@ function renderCol(){
  view=cars.filter(c=>(!q||`${nameOf(c)} ${c.year} ${c.trim} ${c.color}`.toLowerCase().includes(q))&&colMatch(c)).sort(SORTS[$('sort').value]||SORTS.new);
  const fOn=C_FILTERS.some(id=>$(id).value)||!!q;C_FILTERS.forEach(id=>$(id).classList.toggle('on',!!$(id).value));$('sort').classList.toggle('on',$('sort').value!=='new');
  $('cClear').classList.toggle('hide',!fOn);$('cShown').classList.toggle('hide',!fOn||!cars.length);
- {const mk=$('cMake').value,worth=' · worth '+short(view.reduce((t,c)=>t+(c.value||0),0)),pl=n=>n===1?'car':'cars';
-  if(mk){const all=cars.filter(c=>(c.make||'').trim()===mk).length,only=view.length===all;
-   $('cShown').textContent=only?`${all} ${mk} ${pl(all)} collected${worth}`:`${view.length} of your ${all} ${mk} ${pl(all)}${worth}`}
-  else $('cShown').textContent=`${view.length} of ${cars.length} cars${worth}`}
+ {const mk=$('cMake').value,worth=' · worth '+short(view.reduce((t,c)=>t+(c.value||0),0));
+  if(mk)brandLine(mk,worth);else $('cShown').textContent=`${view.length} of ${cars.length} cars${worth}`}
  $('cBar').classList.toggle('hide',!cars.length);
  const pages=Math.max(1,Math.ceil(view.length/PAGE));page=Math.min(page,pages-1);
  const slice=view.slice(page*PAGE,page*PAGE+PAGE);
