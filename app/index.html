@@ -1230,7 +1230,10 @@ function renderCol(){
  view=cars.filter(c=>(!q||`${nameOf(c)} ${c.year} ${c.trim} ${c.color}`.toLowerCase().includes(q))&&colMatch(c)).sort(SORTS[$('sort').value]||SORTS.new);
  const fOn=C_FILTERS.some(id=>$(id).value)||!!q;C_FILTERS.forEach(id=>$(id).classList.toggle('on',!!$(id).value));$('sort').classList.toggle('on',$('sort').value!=='new');
  $('cClear').classList.toggle('hide',!fOn);$('cShown').classList.toggle('hide',!fOn||!cars.length);
- $('cShown').textContent=`${view.length} of ${cars.length} cars · worth ${short(view.reduce((t,c)=>t+(c.value||0),0))}`;
+ {const mk=$('cMake').value,worth=' · worth '+short(view.reduce((t,c)=>t+(c.value||0),0)),pl=n=>n===1?'car':'cars';
+  if(mk){const all=cars.filter(c=>(c.make||'').trim()===mk).length,only=view.length===all;
+   $('cShown').textContent=only?`${all} ${mk} ${pl(all)} collected${worth}`:`${view.length} of your ${all} ${mk} ${pl(all)}${worth}`}
+  else $('cShown').textContent=`${view.length} of ${cars.length} cars${worth}`}
  $('cBar').classList.toggle('hide',!cars.length);
  const pages=Math.max(1,Math.ceil(view.length/PAGE));page=Math.min(page,pages-1);
  const slice=view.slice(page*PAGE,page*PAGE+PAGE);
