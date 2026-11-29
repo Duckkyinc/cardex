@@ -63,7 +63,7 @@ button{cursor:pointer;background:none;border:0;padding:0;touch-action:manipulati
 @media(prefers-reduced-motion:reduce){.vf.busy .sweep{animation:none;top:50%}}
 .live{position:absolute;top:18px;left:50%;transform:translateX(-50%);z-index:4;background:#000b;color:#fff;border-radius:999px;padding:6px 14px;font-size:13px;font-weight:700;white-space:nowrap}
 .vf .flash{position:absolute;inset:0;background:#fff;z-index:6;pointer-events:none;animation:fl .35s ease-out forwards}@keyframes fl{from{opacity:.85}to{opacity:0}}
-.vf{touch-action:pan-y}#video{inset:auto;object-fit:cover;max-width:none;max-height:none} /* cover = never stretched, even if a phone reports the camera size sideways */ /* one finger scrolls the page; two fingers pinch-zoom the camera */.vf video{transform-origin:center;will-change:transform}
+.vf{touch-action:none}#video{inset:auto;object-fit:cover;max-width:none;max-height:none} /* cover = never stretched, even if a phone reports the camera size sideways */ /* one finger scrolls the page; two fingers pinch-zoom the camera */.vf video{transform-origin:center;will-change:transform}
 .zoomb{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);z-index:5;min-width:46px;height:34px;padding:0 12px;border-radius:999px;background:#000a;color:#fff;font-size:13px;font-weight:600;line-height:34px;border:1px solid #ffffff40;backdrop-filter:blur(6px)}
 .flashb{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:5;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:#000a;color:#fff;border:1px solid #ffffff40;backdrop-filter:blur(6px)}
 .flashb.on{background:#ffd60a;color:#111;border-color:#ffd60a}.flashb.on .x{display:none}
@@ -101,6 +101,10 @@ dialog#sheet{max-height:92dvh;overflow:hidden;overscroll-behavior:contain}
 /* Camera tab never scrolls: exactly one screen tall, the camera box takes whatever room is left. */
 #v-cam:has(#camUi:not(.hide)){height:100dvh;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column}
 #camUi:not(.hide){flex:1;min-height:0;display:flex;flex-direction:column}
+/* On the camera tab the page is locked in place: no scrolling and no iPhone bounce. */
+html.oncam,html.oncam body{overflow:hidden;overscroll-behavior:none;height:100%}
+html.oncam body{position:fixed;inset:0;width:100%}
+html.oncam #v-cam{touch-action:none}
 #camUi>*{flex:none}
 #camUi>.vf{flex:1 1 auto;aspect-ratio:auto;height:auto;max-height:none;min-height:180px;width:100%}
 #camUi .shutter-row{margin-top:14px}#camUi .hint{margin-top:8px}#camUi .qbtn{margin-top:10px}
@@ -694,9 +698,11 @@ $('aOut').onclick=async()=>{const b=$('aOut');if(!b.dataset.arm&&(cars.some(c=>c
  if(idb)await tx('readwrite',s=>s.clear());cars=[];renderCol();status();$('acctDlg').close();toast('Logged out. This phone’s copy was cleared.')};
 
 /* ---------- tabs ---------- */
-let tab='cam';
+// Phone test that's ready immediately (used to lock the camera tab in place).
+const PHONE=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||!!(navigator.userAgentData&&navigator.userAgentData.mobile)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+let tab='cam';document.documentElement.classList.toggle('oncam',PHONE);
 const scrollPos={};let camOffT=0;
-function go(t){if(t===tab){scrollTo({top:0,behavior:'smooth'});return}scrollPos[tab]=scrollY;tab=t;['cam','col','map','search'].forEach(k=>$('v-'+k).classList.toggle('hide',k!==t));
+function go(t){if(t===tab){if(t!=='cam')scrollTo({top:0,behavior:'smooth'});return}scrollPos[tab]=scrollY;tab=t;document.documentElement.classList.toggle('oncam',t==='cam'&&PHONE);['cam','col','map','search'].forEach(k=>$('v-'+k).classList.toggle('hide',k!==t));
  document.querySelectorAll('nav.tabs button').forEach(b=>b.dataset.tab===t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
  if(t!=='col'&&selecting)setSelect(false);
  clearTimeout(camOffT);if(t==='cam'){if(camLive()){video.play().catch(()=>{})}else{if(stream)stopCam();autoCam()}}else{clearTimeout(liveT);$('live').classList.add('hide');if(flashOn){flashOn=false;showFlash();try{stream?.getVideoTracks()[0].applyConstraints({advanced:[{torch:false}]}).catch(()=>{})}catch(_){}}camOffT=setTimeout(stopCam,30000)}
