@@ -1331,11 +1331,14 @@ async function showMap(){
      {id:'osm',type:'raster',source:'osm',paint:{'raster-saturation':-1,'raster-brightness-min':.92,'raster-brightness-max':.06,'raster-contrast':.12,'raster-fade-duration':150}}],
     sky:{'atmosphere-blend':['interpolate',['linear'],['zoom'],0,1,5,1,7,0],'sky-color':'#1f3fae','horizon-color':'#2f5bd8','fog-color':'#0d1014','sky-horizon-blend':.6,'horizon-fog-blend':.6}}});
   map.addControl(new ML.AttributionControl({compact:true}),'bottom-right');
+  // Don't let the planet get tiny: the furthest zoom-out keeps the globe about as wide as the map.
+  const minZ=()=>{const e=$('map'),d=Math.min(e.clientWidth,e.clientHeight)||360;return Math.max(0,Math.log2(Math.PI*0.95*d/512))};
+  const setMin=()=>{const z=minZ();map.setMinZoom(z);if(map.getZoom()<z)map.setZoom(z)};setMin();map.on('resize',setMin);
   const ctl=document.createElement('div');ctl.className='ctl';
   ctl.innerHTML='<button type="button" id="mFit" aria-label="Show all catches"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><button type="button" id="mMe" aria-label="Show my location"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button><button type="button" id="mGlobe" aria-label="Whole globe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg></button>';
   $('map').appendChild(ctl);
   $('mFit').onclick=()=>{spin=false;fitPins(true)};
-  $('mGlobe').onclick=()=>{spin=false;map.flyTo({zoom:1.6,pitch:0,bearing:0,duration:1200})};
+  $('mGlobe').onclick=()=>{spin=false;map.flyTo({zoom:map.getMinZoom(),pitch:0,bearing:0,duration:1200})};
   let me=null;
   $('mMe').onclick=()=>{spin=false;navigator.geolocation.getCurrentPosition(p=>{const ll=[p.coords.longitude,p.coords.latitude];
    if(!me){const d=document.createElement('div');d.className='me';me=new ML.Marker({element:d}).setLngLat(ll).addTo(map)}else me.setLngLat(ll);
