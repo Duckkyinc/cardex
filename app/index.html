@@ -138,7 +138,8 @@ html.onmap #mapNote{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:
 .cv{position:relative;aspect-ratio:4/3;overflow:hidden;background:light-dark(#eef0f3,#22262c)}
 .cv img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .25s}.cv img.ld{opacity:1}
 .cv img.fill{object-fit:cover}
-.card .cv img{object-fit:cover;object-position:50% 55%}
+.card .cv{aspect-ratio:16/9}
+.card .cv img{object-fit:cover;object-position:50% 58%}
 .cv svg{position:absolute;inset:8% 4% 6%;width:92%;height:86%}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:12px}
 .card{content-visibility:auto;contain-intrinsic-size:auto 230px;touch-action:manipulation;position:relative;border:3px solid var(--rbc,var(--line));background:var(--panel);border-radius:16px;overflow:hidden;text-align:left;display:flex;flex-direction:column;-webkit-appearance:none;appearance:none}
@@ -585,8 +586,15 @@ function cover(c,big,eager){const u=c.img;return`<div class="cv" style="--rc:var
 // Fade images in as they arrive; on the detail page swap to the sharp version once it has downloaded.
 // Car photos: if the photo's shape is close to the card's, fill the card (only a thin edge is trimmed, never the car);
 // otherwise show the whole photo on a plain dark background. No blurred edges.
-function fitPhoto(im){const box=im.parentElement;if(!box||!box.classList.contains('cv')||!im.naturalWidth)return;
- const ia=im.naturalWidth/im.naturalHeight,ba=(box.clientWidth||4)/(box.clientHeight||3),trim=ia>ba?1-ba/ia:1-ia/ba;im.classList.toggle('fill',trim<=.16)}
+function fitPhoto(im){const box=im.parentElement;if(!box||!im.naturalWidth)return;
+ const ia=im.naturalWidth/im.naturalHeight;
+ // big photo on the info screen: never cut the sides. A wide photo makes the box shorter so it fits exactly;
+ // a taller photo fills the width and only loses a little sky/road, or shows whole if that would be too much.
+ if(box.id==='hHero'){box.style.height='';const w=box.clientWidth,h=box.clientHeight;if(!w||!h)return;
+  let fill;if(ia>=w/h){const bw=box.offsetHeight-h;box.style.height=Math.max(70,Math.round(w/ia+bw))+'px';fill=true}else fill=1-ia/(w/h)<=.3;
+  im.classList.toggle('fill',fill);if(box.classList.contains('myshot'))im.style.objectFit=fill?'cover':'contain';return}
+ if(!box.classList.contains('cv'))return;
+ const ba=(box.clientWidth||4)/(box.clientHeight||3),trim=ia>ba?1-ba/ia:1-ia/ba;im.classList.toggle('fill',trim<=.16)}
 document.addEventListener('load',e=>{const im=e.target;if(im.tagName!=='IMG')return;fitPhoto(im);im.classList.add('ld');
  const hi=im.dataset.hi;if(hi){delete im.dataset.hi;const pre=new Image();pre.decoding='async';pre.onload=()=>{if(im.isConnected)im.src=hi};pre.src=hi}},true);
 document.addEventListener('error',e=>{const im=e.target;if(im.tagName!=='IMG'||!im.parentElement||!im.parentElement.classList.contains('cv'))return;const d=im.parentElement;d.innerHTML=art({body:d.dataset.b,paint:d.dataset.p})},true);
