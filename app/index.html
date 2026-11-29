@@ -111,6 +111,7 @@ html.onmap,html.onmap body{overflow:hidden;overscroll-behavior:none;height:100%}
 html.onmap body{position:fixed;inset:0;width:100%}
 html.onmap #v-map{height:100dvh;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column}
 html.onmap #v-map>*{flex:none}html.onmap #map{flex:1 1 auto;height:auto;min-height:200px}
+html.onmap #v-map,#map,#map .maplibregl-canvas-container,#map canvas{touch-action:none}
 html.onmap #mapNote{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #camUi>*{flex:none}
 #camUi>.vf{flex:1 1 auto;aspect-ratio:auto;height:auto;max-height:none;min-height:180px;width:100%}
@@ -586,6 +587,7 @@ nav.tabs button[aria-current=page]::before{content:'';position:absolute;top:0;le
   <h4 class="pfh">AI used today <span style="text-transform:none;letter-spacing:0;font-weight:600">(Google resets at midnight Pacific)</span></h4><div class="orows" id="oAI"></div>
   <h4 class="pfh">Search today</h4><div class="orows" id="oSearch"></div>
   <p class="note" id="oNote" style="margin:16px 0 0"></p>
+  <h4 class="pfh">Recent app errors</h4><div class="orows" id="oErr"></div>
   <button class="btn g" id="oRefresh" type="button" style="width:100%;margin-top:12px">Refresh</button>
 </div></dialog>
 <dialog id="dexDlg" aria-label="Cardex"><div class="dx"><div class="dxh"><div><h2 id="dxT"></h2><p id="dxS"></p></div><button class="btn g" id="dxClose" type="button">Done</button></div><div class="dxbar"><i id="dxBar"></i></div><div class="dxgrid" id="dxGrid"></div></div></dialog>
@@ -767,6 +769,12 @@ function errCopy(c){if(c==='network')return'No connection. Check your signal and
 /* ---------- storage: this device (IndexedDB), synced to your Cardex account when logged in ---------- */
 let idb=null;
 const BASE=(CFG.workerUrl||'').replace(/\/+$/,'');
+// Send app errors to the owner dashboard (a few per session, no personal data) so bugs on players' phones show up.
+let errSent=0;
+function reportErr(e,where){try{if(errSent>=5||!BASE||IN_CLAUDE)return;errSent++;const m=String(e&&(e.stack||e.message)||e).slice(0,500);
+ fetch(BASE+'/err',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({msg:m,where:where||'',tab,v:document.querySelector('meta[name=cardex-v]')?.content||'',ua:navigator.userAgent.slice(0,160)}),keepalive:true}).catch(()=>{})}catch(_){}}
+addEventListener('error',e=>reportErr(e.error||e.message,(e.filename||'').split('/').pop()+':'+e.lineno));
+addEventListener('unhandledrejection',e=>reportErr(e.reason,'promise'));
 const ls={get:k=>{try{return localStorage.getItem(k)}catch(_){return null}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(_){}}};
 let tok=ls.get('cardex_token'),uname=ls.get('cardex_user'),syncing=false,syncErr='';
 const delQ=()=>{try{return JSON.parse(ls.get('cardex_del')||'[]')}catch(_){return[]}};
@@ -947,7 +955,7 @@ function stopCam(){clearTimeout(liveT);$('darkHint').classList.add('hide');$('zo
 async function autoCam(){if(!isPhone)return;try{const p=await navigator.permissions?.query({name:'camera'});if(p&&p.state==='granted')startCam()}catch(_){}}
 $('startCam').onclick=()=>{noLive=false;startCam()};
 // No pinch-zooming the app (iPhones ignore the page setting). The camera has its own pinch zoom.
-['gesturestart','gesturechange'].forEach(ev=>document.addEventListener(ev,e=>e.preventDefault(),{passive:false}));
+['gesturestart','gesturechange'].forEach(ev=>document.addEventListener(ev,e=>{if(!e.target.closest?.('#map'))e.preventDefault()},{passive:false}));
 document.addEventListener('touchmove',e=>{if(e.touches.length>1&&!e.target.closest?.('#vf,.maplibregl-map,#map'))e.preventDefault()},{passive:false});
 // Get the car-finder add-on ready in the background so far-away cars can be zoomed in on from the first photo.
 if(isPhone&&!IN_CLAUDE)addEventListener('load',()=>setTimeout(()=>loadDet(),2500));
@@ -1538,6 +1546,7 @@ async function openOwner(){const d=$('ownDlg');if(!d.open)d.showModal();$('oSub'
  $('oAI').innerHTML=models.filter(m=>lim[m]||n('m:'+m)).map(m=>{const u=n('m:'+m),L=lim[m],pct=L?Math.min(100,u/L*100):0,rv=r.resting&&r.resting[m],why=rv&&(typeof rv==='object'?rv.why:'daily'),full=why==='daily';
   const tag=why?({daily:'used up',minute:'busy, back in a minute',overloaded:'Google overloaded',unavailable:'not on your key',error:'error, retrying soon'})[why]||'paused':'';
   return`<div class="orow"><span>${esc(MODEL_NAME(m))}${tag?`<span class="otag">${tag}</span>`:''}</span><b>${u.toLocaleString()}${L?` <small>/ ${L.toLocaleString()}</small>`:''}</b>${L?`<div class="ob"><i class="${pct>=100||full?'full':pct>75?'hot':''}" style="width:${full?100:pct}%"></i></div>`:''}</div>`}).join('')||'<p class="note">No AI used yet today.</p>';
+ $('oErr').innerHTML=(r.errors||[]).slice(0,15).map(x=>`<div class="orow" style="display:block"><small>${esc(new Date(x.t).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))} · ${esc(x.where||'')} · ${esc(x.tab||'')} tab · ${esc(/iPhone|iPad/.test(x.ua)?'iPhone':/Android/.test(x.ua)?'Android':'other')}</small><div style="font:12px/1.35 ui-monospace,monospace;word-break:break-word;margin-top:3px">${esc(x.msg)}</div></div>`).join('')||'<p class="note">No errors reported.</p>';
  $('oSearch').innerHTML=[['Car database (no AI)','db'],['AI searches','search:ok'],['Price & specs looked up','car:ok'],['Answered from saved results','car:cached']].map(([l,k])=>row(l,n(k))).join('');
  const capLeft=Object.entries(lim).filter(([m])=>{const v=(r.resting||{})[m];return!v||(typeof v==='object'&&v.why!=='daily'&&v.why!=='unavailable')}).reduce((a,[m,L])=>a+Math.max(0,L-n('m:'+m)),0);
  $('oNote').textContent=(r.stats?'':'Usage counting isn’t switched on yet on the server. ')+`About ${capLeft.toLocaleString()} free AI uses left today across all models. Counting started Nov 28, 2026, so earlier days show 0.`}
@@ -1600,7 +1609,8 @@ async function showMap(){
   // slow spin until you touch the globe
   ['mousedown','touchstart','wheel','dragstart'].forEach(ev=>map.on(ev,()=>{spin=false}));
   const turn=()=>{if(!spin||tab!=='map'||map.getZoom()>3)return;const c=map.getCenter();c.lng-=1.2;map.easeTo({center:c,duration:1000,easing:t=>t})};
-  map.on('moveend',turn);map.on('move',occlude);map.on('moveend',layoutPins);
+  const safe=f=>(...a)=>{try{f(...a)}catch(e){reportErr(e,'map')}};map.on('moveend',safe(turn));map.on('move',safe(occlude));map.on('moveend',safe(layoutPins));
+  ['touchstart','pointerdown'].forEach(ev=>$('map').addEventListener(ev,()=>{spin=false},{capture:true,passive:true}));
   const far=()=>$('map').classList.toggle('far',map.getZoom()<5);map.on('zoom',far);far();map.on('load',()=>{drawPins();setTimeout(turn,600)});
  }else{map.resize();drawPins()}}
 // Hide pins that are on the far side of the globe.

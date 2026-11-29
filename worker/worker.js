@@ -97,6 +97,12 @@ export class Stats {
       }
       return new Response('ok');
     }
+    if (url.pathname === '/err') {
+      const e = await req.json(), list = (await this.s.get('errs')) || [];
+      list.unshift(e); await this.s.put('errs', list.slice(0, 40));
+      return new Response('ok');
+    }
+    if (url.pathname === '/errs') return new Response(JSON.stringify((await this.s.get('errs')) || []), { headers: { 'content-type': 'application/json' } });
     if (url.pathname === '/days') {
       const n = Math.min(60, +url.searchParams.get('n') || 14), out = [];
       for (let i = n - 1; i >= 0; i--) { const day = pacificDay(Date.now() - i * 864e5); out.push({ day, ...((await this.s.get('d:' + day)) || {}) }); }
@@ -209,19 +215,30 @@ async function handle(request, env, ctx) {
       return reply({ username: name, joined: rec.created || 0, cars });
     }
 
+    if (path === '/err' && request.method === 'POST') {   // app error reports for the owner dashboard
+      const b = await readJson();
+      if (env.STATS && b && typeof b.msg === 'string') {
+        const s = v => String(v || '').slice(0, 500);
+        const lim = await dailyLimit(request, 'err', env);
+        if (!lim.over) { ctx.waitUntil(lim.use()); ctx.waitUntil(env.STATS.get(env.STATS.idFromName('global')).fetch('https://stats/err', { method: 'POST', body: JSON.stringify({ t: Date.now(), msg: s(b.msg), where: s(b.where).slice(0, 80), tab: s(b.tab).slice(0, 10), ua: s(b.ua).slice(0, 160) }) }).catch(() => {})); }
+      }
+      return reply({ ok: true });
+    }
     if (path === '/admin' && request.method === 'GET') {
       const username = KV ? await whoami() : null;
       if (!username) return reply({ error: 'Please log in again' }, 401);
       if (!isOwner(env, username)) return reply({ error: 'not found' }, 404);
-      let days = [];
-      if (env.STATS) { try { days = await (await env.STATS.get(env.STATS.idFromName('global')).fetch('https://stats/days?n=14')).json(); } catch {} }
+      let days = [], errors = [];
+      if (env.STATS) { const st = env.STATS.get(env.STATS.idFromName('global'));
+        try { days = await (await st.fetch('https://stats/days?n=14')).json(); } catch {}
+        try { errors = await (await st.fetch('https://stats/errs')).json(); } catch {} }
       let players = 0, cursor, pages = 0;
       do { const pg = await KV.list({ prefix: 'u:', cursor, limit: 1000 }); players += pg.keys.length; cursor = pg.list_complete ? null : pg.cursor; } while (cursor && ++pages < 10);
       const gm = env.GEMINI_API_KEY ? await gemmaModels(env) : [];
       const models = [...GEMINI_MODELS, ...gm], resting = {};
       for (const m of models) if (await gemResting(m)) resting[m] = { until: gemRest[m], why: gemWhy[m] || 'busy' };
       const limits = Object.fromEntries(models.map(m => [m, /^gemma/.test(m) ? 14400 : /lite/.test(m) ? 500 : 20]));
-      return reply({ players, days, resting, limits, stats: !!env.STATS, now: Date.now() });
+      return reply({ players, days, resting, limits, errors, stats: !!env.STATS, now: Date.now() });
     }
 
     if (path === '/me' || path.startsWith('/cars')) {
