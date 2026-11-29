@@ -557,7 +557,7 @@ Model | Full version name | first year | last year`;
   return out;
 }
 async function withVersions(env, ctx, make, models, cacheId) {
-  const key = new Request('https://cardex-cache.local/vers/v4/' + encodeURIComponent(cacheId));
+  const key = new Request('https://cardex-cache.local/vers/v5/' + encodeURIComponent(cacheId));
   const hit = await caches.default.match(key);
   if (hit) return hit.json();
   const use = models.slice(0, 120), batches = [];
@@ -690,7 +690,7 @@ async function askGemini(env, prompt, image, long, ctx) {
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
-      body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { temperature: 0.2, maxOutputTokens: long ? 6000 : 2500, responseMimeType: 'application/json' } }),
+      body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { temperature: 0.2, maxOutputTokens: long ? 6000 : 2500, ...(/JSON/.test(prompt) ? { responseMimeType: 'application/json' } : {}) } }),   // JSON mode only when the prompt asks for JSON (version lists use plain lines)
     });
     if (res.status === 404) { await gemSetRest(ctx, model, 6 * 3600e3); last = await httpErr('gemini', res); continue; } // not available on this key
     if (res.status === 400) { last = await httpErr('gemini', res); continue; }

@@ -1053,10 +1053,12 @@ function dupOf(c){const mk=nk(c.make),md=nk(c.model),y=parseInt(c.year)||0,cf=co
 function owns(c){const k=nameOf(c).toLowerCase();return cars.some(x=>nameOf(x).toLowerCase()===k)}
 const fullCache=new Map();
 async function loadFull(c){
- if(c.engine||c.hp||c.fact)return;const k=carId(c);
- let f=fullCache.get(k);if(!f){f=ask('car',{car:{make:c.make,model:c.model,year:c.year,trim:c.trim}}).then(r=>r&&typeof r==='object'?r:null).catch(()=>null);fullCache.set(k,f)}
- const r=await f;if(!r){fullCache.delete(k);$('hNote').textContent=sheetCar===c?'Couldn’t load full specs. Try again later.':$('hNote').textContent;return}
- const n=norm({...r,make:c.make,model:c.model,year:c.year||r.year,paint:c.paint,value:c.value||r.value,msrpNew:c.msrpNew||r.msrpNew});
+ if((c.engine||c.hp||c.fact)&&c.value>0)return;const k=carId(c);
+ // Search results cover a range of years; ask about the latest one (the middle year might be one the car wasn't made).
+ const qy=c.db&&c.yearTo?String(Math.min(c.yearTo,new Date().getFullYear())):c.year;
+ let f=fullCache.get(k);if(!f){f=ask('car',{car:{make:c.make,model:c.model,year:qy,trim:c.trim}}).then(r=>r&&typeof r==='object'?r:null).catch(()=>null);fullCache.set(k,f)}
+ const r=await f;if(r&&!(r.value>0))fullCache.delete(k);if(!r){fullCache.delete(k);$('hNote').textContent=sheetCar===c?'Couldn’t load full specs. Try again later.':$('hNote').textContent;return}
+ const n=norm({...r,make:c.make,model:c.model,year:c.db?qy:(c.year||r.year),paint:c.paint,value:c.value||r.value,msrpNew:c.msrpNew||r.msrpNew});
  ['trim','engine','hp','drivetrain','topSpeed','zeroTo60','origin','fact','color','body','paint'].forEach(x=>{if((!c[x]||(c.db&&(x==='paint'||x==='body')))&&n[x])c[x]=n[x]});
  if(!c.value&&n.value){c.value=n.value;c.rarity=tierOf(n.value)}if(!c.msrpNew&&n.msrpNew)c.msrpNew=n.msrpNew;
  if(c.db){const i=results.indexOf(c),el=document.querySelector(`#sGrid .card[data-i="${i}"]`);if(el)el.outerHTML=card(c,i,false,false)}
@@ -1085,7 +1087,8 @@ function openSheet(c,mode){
  else if(mode==='col')A.innerHTML='<button class="btn r" data-a="del">Delete</button><button class="btn g" data-a="versions">Versions</button><button class="btn g" data-a="save">Save</button><button class="btn y" data-a="share">Share</button>';
  else A.innerHTML='<button class="btn g" data-a="versions">See all versions</button><button class="btn y" data-a="close">Close</button>';
  A.dataset.mode=mode;if(!$('sheet').open)$('sheet').showModal();$('sheet').scrollTop=0;
- if(mode==='search'&&!(c.engine||c.hp||c.fact)){$('hSpec').innerHTML='<div><dt>Specs</dt><dd><span class="sload" style="display:inline-flex;margin:0"><i></i></span></dd></div>';$('hNote').textContent='Loading specs…';loadFull(c)}}
+ if(mode==='search'&&!(c.engine||c.hp||c.fact)){$('hSpec').innerHTML='<div><dt>Specs</dt><dd><span class="sload" style="display:inline-flex;margin:0"><i></i></span></dd></div>';$('hNote').textContent='Loading specs…';loadFull(c)}
+ else if(mode==='search'&&!(c.value>0))loadFull(c)}   // specs there but no price yet
 $('vSave').onclick=async e=>{e.stopPropagation();const src=$('vImg').src;if(!src)return;try{const blob=await (await fetch(src)).blob();await saveImage(blob,(sheetCar?nameOf(sheetCar):'car').replace(/[^a-z0-9]+/gi,'-').toLowerCase()+'-photo.jpg')}catch(_){toast('Couldn’t save it. Try again.')}};
 $('hYearPick').onchange=async()=>{const y=+$('hYearPick').value,c=sheetCar;if(!y||!c)return;c.year=String(y);c.yearFrom=c.yearTo=y;
  $('hYear').textContent=yearLine(c);$('hYearPick').classList.add('hide');if(c.id&&cars.some(x=>x.id===c.id)){try{await save(c)}catch(_){}}toast('Year set to '+y)};
