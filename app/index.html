@@ -240,6 +240,11 @@ dl.spec dt{color:var(--mute)}dl.spec dd{margin:0;font-weight:600}
 #map.far .pin::after{display:none}
 #map.far .pin-in{width:14px;height:14px;padding:0;border:2px solid #fff}
 #map.far .pin-in div{display:none}
+.clu{min-width:40px;height:40px;padding:0 9px;border-radius:20px;border:3px solid var(--rc);background:#0d0f13e6;color:#fff;font-weight:800;font-size:15px;display:grid;place-items:center;box-shadow:0 2px 8px #0007,0 0 10px color-mix(in srgb,var(--rc) 50%,transparent);font-variant-numeric:tabular-nums}
+.clu.holo{border-color:transparent;background:linear-gradient(#0d0f13,#0d0f13) padding-box,var(--holo) border-box;background-size:100% 100%,200% 100%;animation:holob 3s linear infinite}
+#map.far .clu{min-width:28px;height:28px;padding:0 6px;font-size:12px;border-width:2px}
+.pop-list{display:grid;gap:2px;max-height:240px;overflow:auto;min-width:180px}
+.pop-row{display:flex;align-items:center;gap:6px;text-align:left;padding:8px 4px;border-radius:8px;font-weight:650;font-size:14px;color:#111}.pop-row small{margin-left:auto;color:#666;font-weight:600}.pop-row:active{background:#0001}
 .clu{width:48px;height:48px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:850;font-size:15px;border:3px solid #fff;box-shadow:0 3px 8px #0004}
 .leaflet-div-icon{background:none;border:0}
 .pop-car{width:200px}.pop-car .cv{border-radius:10px;margin-bottom:8px}
@@ -1453,7 +1458,7 @@ async function showMap(){
   // slow spin until you touch the globe
   ['mousedown','touchstart','wheel','dragstart'].forEach(ev=>map.on(ev,()=>{spin=false}));
   const turn=()=>{if(!spin||tab!=='map'||map.getZoom()>3)return;const c=map.getCenter();c.lng-=1.2;map.easeTo({center:c,duration:1000,easing:t=>t})};
-  map.on('moveend',turn);map.on('move',occlude);
+  map.on('moveend',turn);map.on('move',occlude);map.on('moveend',layoutPins);
   const far=()=>$('map').classList.toggle('far',map.getZoom()<5);map.on('zoom',far);far();map.on('load',()=>{drawPins();setTimeout(turn,600)});
  }else{map.resize();drawPins()}}
 // Hide pins that are on the far side of the globe.
@@ -1465,27 +1470,52 @@ function fitPins(fly){if(!map||!pins.length)return;
  if(pins.length===1){map.flyTo({center:[pins[0].loc.lng,pins[0].loc.lat],zoom:14,duration:fly?1600:0});return}
  const b=new W.maplibregl.LngLatBounds();pins.forEach(c=>b.extend([c.loc.lng,c.loc.lat]));
  map.fitBounds(b,{padding:70,maxZoom:15,duration:fly?1600:0})}
+// Pins: cars close together on screen are grouped into one numbered bubble, so the map stays smooth
+// with thousands of catches. Only what's on the visible side of the globe gets drawn.
+const CELL=58;let pinMk=new Map();
+function makePin(c){const ML=W.maplibregl,r=rarOf(c),col=getComputedStyle(document.documentElement).getPropertyValue('--'+r).trim()||'#8a8f98';
+ const face=okImg(c.img)?`<img src="${esc(c.img)}" alt="">`:art(c);
+ const el=document.createElement('div');el.innerHTML=`<div class="pin${r==='divine'?' holo':''}" style="--rc:${esc(col)};--rb:var(--${r}-bg)" title="${esc(nameOf(c))}"><div class="pin-in"><div>${face}</div></div></div>`;
+ const box=document.createElement('div');box.className='pop-car';box.innerHTML=cover(c);
+ const b=document.createElement('b');b.textContent=nameOf(c);const y=document.createElement('span');y.textContent=[c.year,r[0].toUpperCase()+r.slice(1),short(c.value)].filter(Boolean).join(' · ');
+ const pop=new ML.Popup({closeButton:false,offset:[0,-52],maxWidth:'230px'}).setDOMContent(box);
+ const btn=document.createElement('button');btn.className='pop-btn';btn.textContent='View car';btn.onclick=()=>{pop.remove();openSheet(c,'col')};
+ // Remove just the pin (the car stays in the collection). Tap twice to confirm.
+ const rm=document.createElement('button');rm.className='pop-btn pop-rm';rm.textContent='Remove pin';
+ rm.onclick=async()=>{if(!rm.dataset.arm){rm.dataset.arm=1;rm.textContent='Tap again to remove';return}
+  rm.disabled=true;const {loc,...rest}=c;try{await save(rest);pop.remove();toast('Pin removed');drawPins()}catch(_){rm.disabled=false;rm.textContent='Couldn’t remove. Try again'}};
+ box.append(b,y,btn,rm);
+ el.addEventListener('click',()=>{spin=false});
+ return new ML.Marker({element:el,anchor:'bottom'}).setLngLat([c.loc.lng,c.loc.lat]).setPopup(pop)}
+function makeCluster(g){const ML=W.maplibregl,top=g.reduce((a,c)=>RANK[rarOf(c)]>RANK[rarOf(a)]?c:a),r=rarOf(top);
+ const lng=g.reduce((t,c)=>t+c.loc.lng,0)/g.length,lat=g.reduce((t,c)=>t+c.loc.lat,0)/g.length;
+ const el=document.createElement('button');el.type='button';el.className='clu'+(r==='divine'?' holo':'');el.style.setProperty('--rc',`var(--${r})`);
+ el.textContent=g.length>999?Math.round(g.length/100)/10+'k':g.length;el.setAttribute('aria-label',`${g.length} cars here. Tap to zoom in`);
+ const m=new ML.Marker({element:el,anchor:'center'}).setLngLat([lng,lat]);
+ el.addEventListener('click',e=>{e.stopPropagation();spin=false;
+  const same=g.every(c=>Math.abs(c.loc.lat-g[0].loc.lat)<1e-4&&Math.abs(c.loc.lng-g[0].loc.lng)<1e-4);
+  if(same||map.getZoom()>=16){ // same spot: list them
+   const box=document.createElement('div');box.className='pop-list';
+   g.slice(0,40).forEach(c=>{const b=document.createElement('button');b.type='button';b.className='pop-row';b.innerHTML=`<i class="dot" style="background:var(--${rarOf(c)})"></i>${esc(nameOf(c))}<small>${esc(short(c.value))}</small>`;b.onclick=()=>{pop.remove();openSheet(c,'col')};box.append(b)});
+   const pop=new ML.Popup({closeButton:false,offset:22,maxWidth:'240px'}).setLngLat([lng,lat]).setDOMContent(box).addTo(map);return}
+  const bb=new ML.LngLatBounds();g.forEach(c=>bb.extend([c.loc.lng,c.loc.lat]));
+  map.fitBounds(bb,{padding:80,maxZoom:Math.max(map.getZoom()+2,16),duration:900})});
+ return m}
+function layoutPins(){if(!map||!W.maplibregl||tab!=='map')return;
+ const c0=map.getCenter(),R=Math.PI/180,la1=c0.lat*R,lo1=c0.lng*R,el=$('map'),W0=el.clientWidth,H0=el.clientHeight,cells=new Map();
+ for(const c of pins){const la2=c.loc.lat*R,d=Math.acos(Math.min(1,Math.sin(la1)*Math.sin(la2)+Math.cos(la1)*Math.cos(la2)*Math.cos(c.loc.lng*R-lo1)))/R;
+  if(d>=80)continue;const pt=map.project([c.loc.lng,c.loc.lat]);if(pt.x<-CELL||pt.y<-CELL||pt.x>W0+CELL||pt.y>H0+CELL)continue;
+  const k=Math.floor(pt.x/CELL)+','+Math.floor(pt.y/CELL);(cells.get(k)||cells.set(k,[]).get(k)).push(c)}
+ const want=new Map();cells.forEach(g=>{want.set(g.length===1?'c:'+g[0].id:'g:'+g.length+':'+g[0].id+':'+g[g.length-1].id,g)});
+ pinMk.forEach((m,k)=>{if(!want.has(k)){m.remove();pinMk.delete(k)}});
+ want.forEach((g,k)=>{if(!pinMk.has(k))pinMk.set(k,(g.length===1?makePin(g[0]):makeCluster(g)).addTo(map))});
+ mapMarkers=[...pinMk.values()];occlude()}
 function drawPins(){
- if(!map||!W.maplibregl)return;mapMarkers.forEach(m=>m.remove());mapMarkers=[];
+ if(!map||!W.maplibregl)return;pinMk.forEach(m=>m.remove());pinMk=new Map();mapMarkers=[];
  const pinned=cars.filter(c=>c.loc&&isFinite(c.loc.lat)&&isFinite(c.loc.lng));
- const css=getComputedStyle(document.documentElement);
- pinned.forEach(c=>{const r=rarOf(c),col=css.getPropertyValue('--'+r).trim()||'#8a8f98';
-  const face=okImg(c.img)?`<img src="${esc(c.img)}" alt="">`:art(c);
-  const el=document.createElement('div');el.innerHTML=`<div class="pin${r==='divine'?' holo':''}" style="--rc:${esc(col)};--rb:var(--${r}-bg)" title="${esc(nameOf(c))}"><div class="pin-in"><div>${face}</div></div></div>`;
-  const box=document.createElement('div');box.className='pop-car';box.innerHTML=cover(c);
-  const b=document.createElement('b');b.textContent=nameOf(c);const y=document.createElement('span');y.textContent=[c.year,r[0].toUpperCase()+r.slice(1),short(c.value)].filter(Boolean).join(' · ');
-  const pop=new W.maplibregl.Popup({closeButton:false,offset:[0,-52],maxWidth:'230px'}).setDOMContent(box);
-  const btn=document.createElement('button');btn.className='pop-btn';btn.textContent='View car';btn.onclick=()=>{pop.remove();openSheet(c,'col')};
-  // Remove just the pin (the car stays in the collection). Tap twice to confirm.
-  const rm=document.createElement('button');rm.className='pop-btn pop-rm';rm.textContent='Remove pin';
-  rm.onclick=async()=>{if(!rm.dataset.arm){rm.dataset.arm=1;rm.textContent='Tap again to remove';return}
-   rm.disabled=true;const {loc,...rest}=c;try{await save(rest);pop.remove();toast('Pin removed');drawPins()}catch(_){rm.disabled=false;rm.textContent='Couldn’t remove. Try again'}};
-  box.append(b,y,btn,rm);
-  el.addEventListener('click',()=>{spin=false});
-  mapMarkers.push(new W.maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat([c.loc.lng,c.loc.lat]).setPopup(pop).addTo(map))});
- pins=pinned;occlude();
+ pins=pinned;layoutPins();
  $('mapCount').textContent=pinned.length?pinned.length+' pinned':'';
- $('mapNote').textContent=pinned.length?`${pinned.length} of ${cars.length} catches have a location. Spin the globe and tap a pin. Only you can see this map.`:
+ $('mapNote').textContent=pinned.length?`${pinned.length} of ${cars.length} catches have a location. Spin the globe and tap a pin or number. Only you can see this map.`:
   'No pinned catches yet. Every car you catch from now on gets a pin here. Only you can see this map.'}
 
 /* ---------- install as an app (Android prompt, iPhone instructions) ---------- */
