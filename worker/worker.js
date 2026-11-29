@@ -675,6 +675,10 @@ const httpErr = async (name, res) => Object.assign(new Error(name + ' ' + res.st
 // The Flash models are slower (they think first) and allow only 20 a day, so they're the backup.
 const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest',
   'gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3-flash-preview', 'gemini-flash-latest'];
+// Gemma runs on the same free Google key with a far bigger allowance (about 14,400 a day). It's slower and a bit
+// worse at spotting photos of screens, so for scans it's the last resort when every Gemini model is used up.
+// For text jobs (search, specs, versions) it goes FIRST, so those stop eating the scan allowance.
+const GEMMA_MODELS = ['gemma-3-27b-it', 'gemma-3-12b-it'];
 const gemRest = {};
 // Used-up models are remembered for every scan (not just this one), so nobody waits on them.
 const restKey = m => new Request('https://cardex-cache.local/gemrest/' + m);
@@ -682,8 +686,10 @@ async function gemResting(m) { if ((gemRest[m] || 0) > Date.now()) return true; 
 async function gemSetRest(ctx, m, ms) { const until = Date.now() + ms; gemRest[m] = until; try { await caches.default.put(restKey(m), new Response(String(until), { headers: { 'cache-control': 'public, max-age=' + Math.ceil(ms / 1000) } })); } catch {} }
 async function askGemini(env, prompt, image, long, ctx) {
   const all = [...new Set([env.GEMINI_MODEL, ...GEMINI_MODELS].filter(Boolean))];
-  const models = image ? all : all.filter(m => /lite/.test(m));   // text jobs (search, specs) use the lite models so scans keep the best ones
+  const gemma = [...new Set([env.GEMMA_MODEL, ...GEMMA_MODELS].filter(Boolean))];
+  const models = image ? [...all, ...gemma] : [...gemma, ...all.filter(m => /lite/.test(m))];
   const parts = [{ text: prompt }];
+  const gemmaPrompt = prompt + '\nBe strict about screens: if the car could be on a monitor, laptop, TV, phone or printed page, set screen_or_print to true.\nReply with the JSON object only, no other text.';
   if (image) parts.push({ inline_data: { mime_type: 'image/jpeg', data: image } });
   let last;
   for (const model of models) {
@@ -691,7 +697,9 @@ async function askGemini(env, prompt, image, long, ctx) {
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
-      body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { temperature: 0.2, maxOutputTokens: long ? 6000 : 2500, ...(/JSON/.test(prompt) ? { responseMimeType: 'application/json' } : {}) } }),   // JSON mode only when the prompt asks for JSON (version lists use plain lines)
+      body: JSON.stringify(/^gemma/.test(model)
+        ? { contents: [{ role: 'user', parts: [{ text: image && /screen_or_print/.test(prompt) ? gemmaPrompt : prompt }, ...parts.slice(1)] }], generationConfig: { temperature: 0.2, maxOutputTokens: long ? 6000 : 2500 } } // Gemma has no JSON mode
+        : { contents: [{ role: 'user', parts }], generationConfig: { temperature: 0.2, maxOutputTokens: long ? 6000 : 2500, ...(/JSON/.test(prompt) ? { responseMimeType: 'application/json' } : {}) } }),   // JSON mode only when the prompt asks for JSON (version lists use plain lines)
     });
     if (res.status === 404) { await gemSetRest(ctx, model, 6 * 3600e3); last = await httpErr('gemini', res); continue; } // not available on this key
     if (res.status === 400) { last = await httpErr('gemini', res); continue; }
