@@ -1559,6 +1559,21 @@ function drawPins(){
  $('mapNote').textContent=pinned.length?`${pinned.length} of ${cars.length} catches have a location. Spin the globe and tap a pin or number. Only you can see this map.`:
   'No pinned catches yet. Every car you catch from now on gets a pin here. Only you can see this map.'}
 
+/* ---------- swipe a bottom sheet down to close it ---------- */
+function swipeClose(d){let y0=0,x0=0,dy=0,t0=0,on=false,dead=false;
+ const scroller=t=>{for(let n=t;n&&n!==d;n=n.parentElement){const cs=getComputedStyle(n);if(/(auto|scroll)/.test(cs.overflowY)&&n.scrollHeight>n.clientHeight+1)return n}return null};
+ d.addEventListener('touchstart',e=>{if(e.touches.length!==1||matchMedia('(min-width:700px)').matches){dead=true;return}
+  const sc=scroller(e.target);dead=!!(sc&&sc.scrollTop>0)||!!e.target.closest('input,select,textarea,.maplibregl-map');
+  y0=e.touches[0].clientY;x0=e.touches[0].clientX;dy=0;t0=Date.now();on=false},{passive:true});
+ d.addEventListener('touchmove',e=>{if(dead)return;const y=e.touches[0].clientY-y0,x=e.touches[0].clientX-x0;
+  if(!on){if(y<8||Math.abs(x)>y){if(y<-4||Math.abs(x)>10)dead=true;return}on=true;d.style.transition='none'}
+  e.preventDefault();dy=Math.max(0,y);d.style.transform=`translateY(${dy}px)`},{passive:false});
+ d.addEventListener('touchend',()=>{if(!on)return;on=false;const fast=dy/(Date.now()-t0)>.6;
+  if(dy>Math.min(140,d.offsetHeight*.25)||(fast&&dy>40)){d.style.transition='transform .2s ease-in';d.style.transform='translateY(100%)';setTimeout(()=>{d.close();d.style.transition='';d.style.transform=''},190)}
+  else{d.style.transition='transform .22s ease-out';d.style.transform='';setTimeout(()=>{d.style.transition=''},230)}});
+ d.addEventListener('touchcancel',()=>{on=false;d.style.transition='';d.style.transform=''})}
+['sheet','dexDlg','qDlg','acctDlg','iosDlg'].forEach(id=>{const d=$(id);if(d)swipeClose(d)});
+
 /* ---------- install as an app (Android prompt, iPhone instructions) ---------- */
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const ua=navigator.userAgent,isIOS=/iPad|iPhone|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
