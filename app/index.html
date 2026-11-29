@@ -105,6 +105,12 @@ dialog#sheet{max-height:92dvh;overflow:hidden;overscroll-behavior:contain}
 html.oncam,html.oncam body{overflow:hidden;overscroll-behavior:none;height:100%}
 html.oncam body{position:fixed;inset:0;width:100%}
 html.oncam #v-cam{touch-action:none}
+/* Map tab: exactly one screen tall, the map fills the space, and the page itself never scrolls (only the map moves). */
+html.onmap,html.onmap body{overflow:hidden;overscroll-behavior:none;height:100%}
+html.onmap body{position:fixed;inset:0;width:100%}
+html.onmap #v-map{height:100dvh;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column}
+html.onmap #v-map>*{flex:none}html.onmap #map{flex:1 1 auto;height:auto;min-height:200px}
+html.onmap #mapNote{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #camUi>*{flex:none}
 #camUi>.vf{flex:1 1 auto;aspect-ratio:auto;height:auto;max-height:none;min-height:180px;width:100%}
 #camUi .shutter-row{margin-top:14px}#camUi .hint{margin-top:8px}#camUi .qbtn{margin-top:10px}
@@ -702,7 +708,7 @@ $('aOut').onclick=async()=>{const b=$('aOut');if(!b.dataset.arm&&(cars.some(c=>c
 const PHONE=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||!!(navigator.userAgentData&&navigator.userAgentData.mobile)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 let tab='cam';document.documentElement.classList.toggle('oncam',PHONE);
 const scrollPos={};let camOffT=0;
-function go(t){if(t===tab){if(t!=='cam')scrollTo({top:0,behavior:'smooth'});return}scrollPos[tab]=scrollY;tab=t;document.documentElement.classList.toggle('oncam',t==='cam'&&PHONE);['cam','col','map','search'].forEach(k=>$('v-'+k).classList.toggle('hide',k!==t));
+function go(t){if(t===tab){if(t!=='cam')scrollTo({top:0,behavior:'smooth'});return}scrollPos[tab]=scrollY;tab=t;document.documentElement.classList.toggle('oncam',t==='cam'&&PHONE);document.documentElement.classList.toggle('onmap',t==='map'&&PHONE);if(t==='map'&&map)setTimeout(()=>map.resize(),50);['cam','col','map','search'].forEach(k=>$('v-'+k).classList.toggle('hide',k!==t));
  document.querySelectorAll('nav.tabs button').forEach(b=>b.dataset.tab===t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
  if(t!=='col'&&selecting)setSelect(false);
  clearTimeout(camOffT);if(t==='cam'){if(camLive()){video.play().catch(()=>{})}else{if(stream)stopCam();autoCam()}}else{clearTimeout(liveT);$('live').classList.add('hide');if(flashOn){flashOn=false;showFlash();try{stream?.getVideoTracks()[0].applyConstraints({advanced:[{torch:false}]}).catch(()=>{})}catch(_){}}camOffT=setTimeout(stopCam,30000)}
