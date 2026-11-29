@@ -694,13 +694,14 @@ async function askGemini(env, prompt, image, long, ctx) {
   let last;
   for (const model of models) {
     if (await gemResting(model)) continue;
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      method: 'POST',
+    let res;
+    try { res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: 'POST', ...(!image && /^gemma/.test(model) ? { signal: AbortSignal.timeout(15000) } : {}),   // text: if Gemma is slow, use a fast model instead
       headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
       body: JSON.stringify(/^gemma/.test(model)
         ? { contents: [{ role: 'user', parts: [{ text: image && /screen_or_print/.test(prompt) ? gemmaPrompt : prompt }, ...parts.slice(1)] }], generationConfig: { temperature: 0.2, maxOutputTokens: long ? 6000 : 2500 } } // Gemma has no JSON mode
         : { contents: [{ role: 'user', parts }], generationConfig: { temperature: 0.2, maxOutputTokens: long ? 6000 : 2500, ...(/JSON/.test(prompt) ? { responseMimeType: 'application/json' } : {}) } }),   // JSON mode only when the prompt asks for JSON (version lists use plain lines)
-    });
+    }); } catch (e) { last = e; continue; }
     if (res.status === 404) { await gemSetRest(ctx, model, 6 * 3600e3); last = await httpErr('gemini', res); continue; } // not available on this key
     if (res.status === 400) { last = await httpErr('gemini', res); continue; }
     if (res.status === 429) {
