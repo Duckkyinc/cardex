@@ -217,8 +217,9 @@ async function handle(request, env, ctx) {
       if (env.STATS) { try { days = await (await env.STATS.get(env.STATS.idFromName('global')).fetch('https://stats/days?n=14')).json(); } catch {} }
       let players = 0, cursor, pages = 0;
       do { const pg = await KV.list({ prefix: 'u:', cursor, limit: 1000 }); players += pg.keys.length; cursor = pg.list_complete ? null : pg.cursor; } while (cursor && ++pages < 10);
-      const models = [...GEMINI_MODELS, ...GEMMA_MODELS], resting = {};
-      for (const m of models) if (await gemResting(m)) resting[m] = gemRest[m];
+      const gm = env.GEMINI_API_KEY ? await gemmaModels(env) : [];
+      const models = [...GEMINI_MODELS, ...gm], resting = {};
+      for (const m of models) if (await gemResting(m)) resting[m] = { until: gemRest[m], why: gemWhy[m] || 'busy' };
       const limits = Object.fromEntries(models.map(m => [m, /^gemma/.test(m) ? 14400 : /lite/.test(m) ? 500 : 20]));
       return reply({ players, days, resting, limits, stats: !!env.STATS, now: Date.now() });
     }
@@ -739,14 +740,36 @@ const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini
 // worse at spotting photos of screens, so for scans it's the last resort when every Gemini model is used up.
 // For text jobs (search, specs, versions) it goes FIRST, so those stop eating the scan allowance.
 const GEMMA_MODELS = ['gemma-3-27b-it', 'gemma-3-12b-it'];
-const gemRest = {};
+const gemRest = {}, gemWhy = {};
+// Ask Google which Gemma models this key can use (biggest first), instead of guessing names. Remembered for 6 hours.
+let gemmaList = null, gemmaAt = 0;
+async function gemmaModels(env) {
+  if (gemmaList && Date.now() - gemmaAt < 6 * 3600e3) return gemmaList;
+  const key = new Request('https://cardex-cache.local/gemma-models-v1');
+  try { const h = await caches.default.match(key); if (h) { gemmaList = await h.json(); gemmaAt = Date.now(); return gemmaList; } } catch {}
+  let list = [];
+  try {
+    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000', { headers: { 'x-goog-api-key': env.GEMINI_API_KEY } });
+    if (r.ok) {
+      const j = await r.json();
+      const size = n => +((/(\d+)b/i.exec(n) || [])[1] || 0), ver = n => parseFloat((/gemma-(\d+(?:\.\d+)?)/i.exec(n) || [])[1] || 0);
+      list = (j.models || []).filter(m => /^models\/gemma/i.test(m.name) && (m.supportedGenerationMethods || []).includes('generateContent'))
+        .map(m => m.name.replace(/^models\//, '')).filter(n => size(n) >= 4)   // tiny ones aren't good enough at cars
+        .sort((a, b) => ver(b) - ver(a) || size(b) - size(a)).slice(0, 3);
+    }
+  } catch {}
+  if (!list.length) list = GEMMA_MODELS;
+  gemmaList = list; gemmaAt = Date.now();
+  try { await caches.default.put(key, new Response(JSON.stringify(list), { headers: { 'cache-control': 'public, max-age=21600' } })); } catch {}
+  return list;
+}
 // Used-up models are remembered for every scan (not just this one), so nobody waits on them.
 const restKey = m => new Request('https://cardex-cache.local/gemrest/' + m);
-async function gemResting(m) { if ((gemRest[m] || 0) > Date.now()) return true; const h = await caches.default.match(restKey(m)); if (!h) return false; const until = +(await h.text()) || 0; gemRest[m] = until; return until > Date.now(); }
-async function gemSetRest(ctx, m, ms) { const until = Date.now() + ms; gemRest[m] = until; try { await caches.default.put(restKey(m), new Response(String(until), { headers: { 'cache-control': 'public, max-age=' + Math.ceil(ms / 1000) } })); } catch {} }
+async function gemResting(m) { if ((gemRest[m] || 0) > Date.now()) return true; const h = await caches.default.match(restKey(m)); if (!h) return false; const [u, why] = (await h.text()).split('|'); const until = +u || 0; gemRest[m] = until; gemWhy[m] = why || 'busy'; return until > Date.now(); }
+async function gemSetRest(ctx, m, ms, why = 'busy') { const until = Date.now() + ms; gemRest[m] = until; gemWhy[m] = why; try { await caches.default.put(restKey(m), new Response(String(until) + '|' + why, { headers: { 'cache-control': 'public, max-age=' + Math.ceil(ms / 1000) } })); } catch {} }
 async function askGemini(env, prompt, image, long, ctx, meta = {}) {
   const all = [...new Set([env.GEMINI_MODEL, ...GEMINI_MODELS].filter(Boolean))];
-  const gemma = [...new Set([env.GEMMA_MODEL, ...GEMMA_MODELS].filter(Boolean))];
+  const gemma = [...new Set([env.GEMMA_MODEL, ...(await gemmaModels(env))].filter(Boolean))];
   const models = image ? [...all, ...gemma] : [...gemma, ...all.filter(m => /lite/.test(m))];
   const parts = [{ text: prompt }];
   const gemmaPrompt = prompt + '\nBe strict about screens: if the car could be on a monitor, laptop, TV, phone or printed page, set screen_or_print to true.\nReply with the JSON object only, no other text.';
@@ -762,15 +785,15 @@ async function askGemini(env, prompt, image, long, ctx, meta = {}) {
         ? { contents: [{ role: 'user', parts: [{ text: image && /screen_or_print/.test(prompt) ? gemmaPrompt : prompt }, ...parts.slice(1)] }], generationConfig: { temperature: 0.2, maxOutputTokens: long ? 6000 : 2500 } } // Gemma has no JSON mode
         : { contents: [{ role: 'user', parts }], generationConfig: { temperature: 0.2, maxOutputTokens: long ? 6000 : 2500, ...(/JSON/.test(prompt) ? { responseMimeType: 'application/json' } : {}) } }),   // JSON mode only when the prompt asks for JSON (version lists use plain lines)
     }); } catch (e) { last = e; continue; }
-    if (res.status === 404) { await gemSetRest(ctx, model, 6 * 3600e3); last = await httpErr('gemini', res); continue; } // not available on this key
-    if (res.status === 400) { last = await httpErr('gemini', res); continue; }
+    if (res.status === 404) { await gemSetRest(ctx, model, 6 * 3600e3, 'unavailable'); last = await httpErr('gemini', res); continue; } // not available on this key
+    if (res.status === 400) { last = await httpErr('gemini', res); if (/^gemma/.test(model)) await gemSetRest(ctx, model, 600e3, 'error'); continue; }
     if (res.status === 429) {
       const t = await res.text();
       // a daily limit is used up until Google resets it; a per-minute limit clears in a minute
-      await gemSetRest(ctx, model, /PerDay/i.test(t) ? 3 * 3600e3 : 60e3);
+      await gemSetRest(ctx, model, /PerDay/i.test(t) ? 3 * 3600e3 : 60e3, /PerDay/i.test(t) ? 'daily' : 'minute');
       last = Object.assign(new Error('gemini quota'), { status: 429 }); continue;
     }
-    if (res.status >= 500) { await gemSetRest(ctx, model, 60e3); last = await httpErr('gemini', res); continue; } // overloaded: try another
+    if (res.status >= 500) { await gemSetRest(ctx, model, 60e3, 'overloaded'); last = await httpErr('gemini', res); continue; } // overloaded: try another
     if (!res.ok) throw await httpErr('gemini', res);
     const data = await res.json();
     const text = (data.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');

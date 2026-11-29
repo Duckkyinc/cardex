@@ -1535,10 +1535,11 @@ async function openOwner(){const d=$('ownDlg');if(!d.open)d.showModal();$('oSub'
  const mx=Math.max(1,...days.map(x=>x.scan||0));
  $('oChart').innerHTML=days.map((x,i)=>`<div title="${x.day}: ${x.scan||0} scans"><s>${x.scan||''}</s><i class="${i===days.length-1?'t':''}" style="height:${(x.scan||0)/mx*100}%"></i><em>${+x.day.slice(8)}</em></div>`).join('');
  const lim=r.limits||{},used=Object.keys(t).filter(k=>k.startsWith('m:')).map(k=>k.slice(2)),models=[...new Set([...Object.keys(lim),...used])];
- $('oAI').innerHTML=models.filter(m=>lim[m]||n('m:'+m)).map(m=>{const u=n('m:'+m),L=lim[m],pct=L?Math.min(100,u/L*100):0,rest=r.resting&&r.resting[m];
-  return`<div class="orow"><span>${esc(MODEL_NAME(m))}${rest?'<span class="otag">used up</span>':''}</span><b>${u.toLocaleString()}${L?` <small>/ ${L.toLocaleString()}</small>`:''}</b>${L?`<div class="ob"><i class="${pct>=100||rest?'full':pct>75?'hot':''}" style="width:${rest?100:pct}%"></i></div>`:''}</div>`}).join('')||'<p class="note">No AI used yet today.</p>';
+ $('oAI').innerHTML=models.filter(m=>lim[m]||n('m:'+m)).map(m=>{const u=n('m:'+m),L=lim[m],pct=L?Math.min(100,u/L*100):0,rv=r.resting&&r.resting[m],why=rv&&(typeof rv==='object'?rv.why:'daily'),full=why==='daily';
+  const tag=why?({daily:'used up',minute:'busy, back in a minute',overloaded:'Google overloaded',unavailable:'not on your key',error:'error, retrying soon'})[why]||'paused':'';
+  return`<div class="orow"><span>${esc(MODEL_NAME(m))}${tag?`<span class="otag">${tag}</span>`:''}</span><b>${u.toLocaleString()}${L?` <small>/ ${L.toLocaleString()}</small>`:''}</b>${L?`<div class="ob"><i class="${pct>=100||full?'full':pct>75?'hot':''}" style="width:${full?100:pct}%"></i></div>`:''}</div>`}).join('')||'<p class="note">No AI used yet today.</p>';
  $('oSearch').innerHTML=[['Car database (no AI)','db'],['AI searches','search:ok'],['Price & specs looked up','car:ok'],['Answered from saved results','car:cached']].map(([l,k])=>row(l,n(k))).join('');
- const capLeft=Object.entries(lim).filter(([m])=>!(r.resting||{})[m]).reduce((a,[m,L])=>a+Math.max(0,L-n('m:'+m)),0);
+ const capLeft=Object.entries(lim).filter(([m])=>{const v=(r.resting||{})[m];return!v||(typeof v==='object'&&v.why!=='daily'&&v.why!=='unavailable')}).reduce((a,[m,L])=>a+Math.max(0,L-n('m:'+m)),0);
  $('oNote').textContent=(r.stats?'':'Usage counting isn’t switched on yet on the server. ')+`About ${capLeft.toLocaleString()} free AI uses left today across all models. Counting started Nov 28, 2026, so earlier days show 0.`}
 
 async function openProfile(u){
