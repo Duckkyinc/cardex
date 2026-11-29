@@ -208,6 +208,11 @@ dl.spec dt{color:var(--mute)}dl.spec dd{margin:0;font-weight:600}
 .pin-in{position:absolute;left:0;top:0;width:46px;height:46px;border-radius:50%;background:var(--rb,var(--rc));padding:3px;z-index:1}
 .pin-in div{width:100%;height:100%;border-radius:50%;overflow:hidden;background:#fff;display:grid;place-items:center}
 .pin-in img{width:100%;height:100%;object-fit:cover}.pin-in svg{width:120%;height:auto;margin-top:6px}
+/* zoomed far out: pins become small dots in the rarity colour */
+#map.far .pin{width:14px;height:14px;transform:translateY(7px);filter:drop-shadow(0 1px 2px #0008)}
+#map.far .pin::after{display:none}
+#map.far .pin-in{width:14px;height:14px;padding:0;border:2px solid #fff}
+#map.far .pin-in div{display:none}
 .clu{width:48px;height:48px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:850;font-size:15px;border:3px solid #fff;box-shadow:0 3px 8px #0004}
 .leaflet-div-icon{background:none;border:0}
 .pop-car{width:200px}.pop-car .cv{border-radius:10px;margin-bottom:8px}
@@ -1338,7 +1343,8 @@ async function showMap(){
   // slow spin until you touch the globe
   ['mousedown','touchstart','wheel','dragstart'].forEach(ev=>map.on(ev,()=>{spin=false}));
   const turn=()=>{if(!spin||tab!=='map'||map.getZoom()>3)return;const c=map.getCenter();c.lng-=1.2;map.easeTo({center:c,duration:1000,easing:t=>t})};
-  map.on('moveend',turn);map.on('move',occlude);map.on('load',()=>{drawPins();setTimeout(turn,600)});
+  map.on('moveend',turn);map.on('move',occlude);
+  const far=()=>$('map').classList.toggle('far',map.getZoom()<5);map.on('zoom',far);far();map.on('load',()=>{drawPins();setTimeout(turn,600)});
  }else{map.resize();drawPins()}}
 // Hide pins that are on the far side of the globe.
 function occlude(){if(!map)return;const c=map.getCenter(),R=Math.PI/180,la1=c.lat*R,lo1=c.lng*R;
