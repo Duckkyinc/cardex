@@ -28,11 +28,11 @@
 :root{color-scheme:dark;
 --bg:light-dark(#f3f4f6,#0f1114);--panel:light-dark(#ffffff,#1a1d22);--ink:light-dark(#111317,#f2f3f5);
 --mute:light-dark(#6a707a,#959ca6);--line:light-dark(#e3e5e9,#2a2e35);--acc:#1f3fae;--acctxt:light-dark(#1f3fae,#8aa2ec);--accink:#ffffff;--accsoft:light-dark(#eaeef9,#1a2036);--vf:#111317;
---common:#6b7280;--uncommon:#22c55e;--rare:#2f9bff;--epic:#ff2e93;--legendary:#f2b300;--mythic:#c8102e;--divine:#a78bfa;
---common-bg:var(--common);--uncommon-bg:var(--uncommon);--rare-bg:var(--rare);--epic-bg:var(--epic);--legendary-bg:var(--legendary);--mythic-bg:var(--mythic);
+--common:#6b7280;--uncommon:#22c55e;--rare:#2f9bff;--epic:#ff2e93;--exotic:#f2b300;--mythic:#c8102e;--divine:#a78bfa;
+--common-bg:var(--common);--uncommon-bg:var(--uncommon);--rare-bg:var(--rare);--epic-bg:var(--epic);--exotic-bg:var(--exotic);--mythic-bg:var(--mythic);
 --divine-bg:linear-gradient(115deg,#f7c948,#ff6fae 35%,#a78bfa 65%,#38bdf8);
 --holo:linear-gradient(60deg,#f7c948,#ff6fae,#a78bfa,#38bdf8,#f7c948,#ff6fae,#a78bfa,#38bdf8,#f7c948);
---common-ink:#fff;--uncommon-ink:#052e16;--rare-ink:#021b33;--epic-ink:#3a0020;--legendary-ink:#2b1d00;--mythic-ink:#fff;--divine-ink:#1b1530;
+--common-ink:#fff;--uncommon-ink:#052e16;--rare-ink:#021b33;--epic-ink:#3a0020;--exotic-ink:#2b1d00;--mythic-ink:#fff;--divine-ink:#1b1530;
 --top:env(safe-area-inset-top,0px);--bot:env(safe-area-inset-bottom,0px)}
 :root,:root[data-theme]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
@@ -374,7 +374,7 @@ nav.tabs button[aria-current=page]::before{content:'';position:absolute;top:0;le
     </select>
   </div>
   <div class="sbar" id="cBar">
-    <select class="field" id="cRar" aria-label="Filter by rarity"><option value="">Any rarity</option><option value="common">Common</option><option value="uncommon">Uncommon</option><option value="rare">Rare</option><option value="epic">Epic</option><option value="legendary">Legendary</option><option value="mythic">Mythic</option><option value="divine">Divine</option></select>
+    <select class="field" id="cRar" aria-label="Filter by rarity"><option value="">Any rarity</option><option value="common">Common</option><option value="uncommon">Uncommon</option><option value="rare">Rare</option><option value="epic">Epic</option><option value="exotic">Exotic</option><option value="mythic">Mythic</option><option value="divine">Divine</option></select>
     <select class="field" id="cMake" aria-label="Filter by brand"><option value="">Any brand</option></select>
     <select class="field" id="cBody" aria-label="Filter by body type"><option value="">Any type</option><option value="sedan">Sedan</option><option value="coupe">Coupe</option><option value="hatchback">Hatchback</option><option value="suv">SUV</option><option value="truck">Truck</option><option value="van">Van</option><option value="convertible">Convertible</option><option value="supercar">Supercar</option><option value="wagon">Wagon</option></select>
     <select class="field" id="cEra" aria-label="Filter by decade"><option value="">Any year</option><option value="2020">2020s</option><option value="2010">2010s</option><option value="2000">2000s</option><option value="1990">1990s</option><option value="1980">1980s</option><option value="1970">1970s</option><option value="1960">1960s</option><option value="0">Before 1960</option></select>
@@ -485,15 +485,15 @@ nav.tabs button[aria-current=page]::before{content:'';position:absolute;top:0;le
 const $=id=>document.getElementById(id);
 const W=window,CFG=W.CARDEX_CONFIG||{},IN_CLAUDE=!!(W.claude&&W.claude.use);
 const use=n=>IN_CLAUDE?W.claude.use(n).catch(()=>null):Promise.resolve(null);
-const RANK={common:0,uncommon:1,rare:2,epic:3,legendary:4,mythic:5,divine:6};
+const RANK={common:0,uncommon:1,rare:2,epic:3,exotic:4,mythic:5,divine:6};
 const BODIES=['sedan','coupe','hatchback','suv','truck','van','convertible','supercar','wagon'];
 const PAGE=12;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>typeof n==='number'&&isFinite(n)&&n>0?'$'+Math.round(n).toLocaleString('en-US'):'—';
 const short=n=>!n?'$0':n>=1e6?'$'+(n/1e6).toFixed(1)+'M':n>=1e4?'$'+Math.round(n/1e3)+'k':money(n);
-const rar=r=>RANK[String(r).toLowerCase()]!=null?String(r).toLowerCase():'common';
+const rar=r=>{r=String(r).toLowerCase();if(r==='legendary')r='exotic';return RANK[r]!=null?r:'common'};
 // Rarity comes from what the car is worth today.
-const TIERS=[[1e7,'divine'],[5e6,'mythic'],[1e6,'legendary'],[150000,'epic'],[50000,'rare'],[20000,'uncommon'],[0,'common']];
+const TIERS=[[1e7,'divine'],[5e6,'mythic'],[1e6,'exotic'],[150000,'epic'],[50000,'rare'],[20000,'uncommon'],[0,'common']];
 const tierOf=v=>{v=Number(v)||0;return TIERS.find(t=>v>=t[0])[1]};
 const rarOf=c=>c&&c.value?tierOf(c.value):rar(c&&c.rarity);
 const okImg=u=>typeof u==='string'&&/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(u);
@@ -928,8 +928,8 @@ async function scan(hint){
 
 
 /* ---------- share card: a picture of your catch to post anywhere ---------- */
-const RCOL={common:'#6b7280',uncommon:'#22c55e',rare:'#2f9bff',epic:'#ff2e93',legendary:'#f2b300',mythic:'#c8102e',divine:'#a78bfa'};
-const RINK={common:'#fff',uncommon:'#052e16',rare:'#021b33',epic:'#3a0020',legendary:'#2b1d00',mythic:'#fff',divine:'#1b1530'};
+const RCOL={common:'#6b7280',uncommon:'#22c55e',rare:'#2f9bff',epic:'#ff2e93',exotic:'#f2b300',mythic:'#c8102e',divine:'#a78bfa'};
+const RINK={common:'#fff',uncommon:'#052e16',rare:'#021b33',epic:'#3a0020',exotic:'#2b1d00',mythic:'#fff',divine:'#1b1530'};
 function loadImg(src,cors){return new Promise(ok=>{if(!src)return ok(null);const im=new Image();if(cors)im.crossOrigin='anonymous';im.decoding='async';
  const t=setTimeout(()=>ok(null),6000);im.onload=()=>{clearTimeout(t);ok(im)};im.onerror=()=>{clearTimeout(t);ok(null)};im.src=src})}
 function rr(x,X,Y,W,H,R){x.beginPath();x.moveTo(X+R,Y);x.arcTo(X+W,Y,X+W,Y+H,R);x.arcTo(X+W,Y+H,X,Y+H,R);x.arcTo(X,Y+H,X,Y,R);x.arcTo(X,Y,X+W,Y,R);x.closePath()}
@@ -1063,7 +1063,7 @@ addEventListener('resize',fitStats);
 if(W.ResizeObserver){let q=0;const ro=new ResizeObserver(()=>{cancelAnimationFrame(q);q=requestAnimationFrame(fitStats)});document.querySelectorAll('.stats').forEach(e=>ro.observe(e))}
 function specRows(c){return[['Body',c.body],['Colour',c.color],['Power',c.hp?c.hp+' hp':''],['Drivetrain',c.drivetrain],['Engine',c.engine],['Top speed',c.topSpeed?c.topSpeed+' mph':''],['0–60 mph',c.zeroTo60?c.zeroTo60+' s':'']]
  .filter(r=>r[1]).map(r=>`<div${r[0]==='Engine'?' class="wide"':''}><dt>${esc(r[0]==='Colour'?'Color':r[0])}</dt><dd style="text-transform:${r[0]==='Body'||r[0]==='Colour'?'capitalize':'none'}">${esc(r[1])}</dd></div>`).join('')}
-function tierNote(r){return{common:'Common: worth under $20k',uncommon:'Uncommon: worth $20k–$50k',rare:'Rare: worth $50k–$150k',epic:'Epic: worth $150k–$1M',legendary:'Legendary: worth $1M–$5M',mythic:'Mythic: worth $5M–$10M',divine:'Divine: worth $10M or more'}[r]}
+function tierNote(r){return{common:'Common: worth under $20k',uncommon:'Uncommon: worth $20k–$50k',rare:'Rare: worth $50k–$150k',epic:'Epic: worth $150k–$1M',exotic:'Exotic: worth $1M–$5M',mythic:'Mythic: worth $5M–$10M',divine:'Divine: worth $10M or more'}[r]}
 // Same car already caught? Same make and model, within a few model years (scans can guess the year a little differently).
 const nk=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 // Colour family, so "navy" = "dark blue" and "silver" = "grey" (the AI can name the same paint either way).
