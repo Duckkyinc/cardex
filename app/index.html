@@ -243,6 +243,22 @@ dl.spec dt{color:var(--mute)}dl.spec dd{margin:0;font-weight:600}
 .clu{min-width:40px;height:40px;padding:0 9px;border-radius:20px;border:3px solid var(--rc);background:#0d0f13e6;color:#fff;font-weight:800;font-size:15px;display:grid;place-items:center;box-shadow:0 2px 8px #0007,0 0 10px color-mix(in srgb,var(--rc) 50%,transparent);font-variant-numeric:tabular-nums}
 .clu.holo{border-color:transparent;background:linear-gradient(#0d0f13,#0d0f13) padding-box,var(--holo) border-box;background-size:100% 100%,200% 100%;animation:holob 3s linear infinite}
 #map.far .clu{min-width:28px;height:28px;padding:0 6px;font-size:12px;border-width:2px}
+.dexlink{color:var(--acctxt);font-weight:700;padding:6px 0 6px 6px;white-space:nowrap}
+#dexDlg{height:92dvh}
+.dx{height:100%;display:flex;flex-direction:column;padding:14px 14px 0}
+.dxh{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.dxh h2{margin:0;font-size:24px;font-stretch:115%;font-weight:800}.dxh p{margin:3px 0 0;color:var(--mute);font-size:14px}
+.dxbar{height:6px;border-radius:3px;background:var(--line);margin:12px 0 12px;overflow:hidden}.dxbar i{display:block;height:100%;background:var(--acc);border-radius:3px;transition:width .5s}
+.dxgrid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-content:start;padding:2px 2px calc(16px + var(--bot));overscroll-behavior:contain}
+.dxgrid .sk{aspect-ratio:3/4;border-radius:12px}
+.dxt{display:flex;flex-direction:column;text-align:left;border-radius:12px;overflow:hidden;background:var(--panel);border:2px solid var(--line);padding:0 0 6px}
+.dxt .cv{aspect-ratio:4/3}.dxt .cv img{object-fit:cover}
+.dxt b{font-size:12.5px;font-weight:750;line-height:1.2;padding:5px 7px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dxt small{font-size:11px;color:var(--mute);padding:1px 7px 0}
+.dxt:not(.got) b{color:var(--mute)}
+.dxt.got{border-width:3px}
+.dxt.holo-b{border-color:transparent;background:linear-gradient(var(--panel),var(--panel)) padding-box,var(--holo) border-box;background-size:100% 100%,200% 100%;animation:holob 3s linear infinite}
+.sil{background:light-dark(#dfe2e6,#15181d)!important}.sil svg{filter:brightness(0);opacity:.55}
+.sil .q{position:absolute;right:6px;top:4px;font-weight:800;font-size:14px;color:var(--mute)}
 .pop-list{display:grid;gap:2px;max-height:240px;overflow:auto;min-width:180px}
 .pop-row{display:flex;align-items:center;gap:6px;text-align:left;padding:8px 4px;border-radius:8px;font-weight:650;font-size:14px;color:#111}.pop-row small{margin-left:auto;color:#666;font-weight:600}.pop-row:active{background:#0001}
 .clu{width:48px;height:48px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:850;font-size:15px;border:3px solid #fff;box-shadow:0 3px 8px #0004}
@@ -523,6 +539,7 @@ nav.tabs button[aria-current=page]::before{content:'';position:absolute;top:0;le
     <div class="acts"><button class="btn r" id="aOut">Log out</button><button class="btn y" id="aClose">Done</button></div>
   </div>
 </div></dialog>
+<dialog id="dexDlg" aria-label="Cardex"><div class="dx"><div class="dxh"><div><h2 id="dxT"></h2><p id="dxS"></p></div><button class="btn g" id="dxClose" type="button">Done</button></div><div class="dxbar"><i id="dxBar"></i></div><div class="dxgrid" id="dxGrid"></div></div></dialog>
 <dialog id="qDlg" aria-label="Saved photos"><div class="qd"><div class="qh"><b>Saved photos</b><button class="btn g" id="qClose" type="button">Done</button></div><p class="note" id="qInfo"></p><div class="ql" id="qList"></div></div></dialog>
 <dialog class="viewer" id="viewer" aria-label="Your photo"><img id="vImg" alt="Your photo"><button class="vclose" id="vClose" aria-label="Close">✕</button><button class="vsave" id="vSave" type="button">Save photo</button><div class="vcap" id="vCap"></div></dialog>
 <dialog id="iosDlg"><div class="sh">
@@ -1228,14 +1245,38 @@ const normM=m=>String(m||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 function brandHave(mk,list){const mine=cars.filter(c=>(c.make||'').trim()===mk),got=new Set();
  mine.forEach(c=>{const n=normM(c.model);const hit=list&&list.filter(x=>x&&(n===x||n.startsWith(x+' '))).sort((a,b)=>b.length-a.length)[0];got.add(hit||n.split(' ')[0]||n)});return got.size}
 async function brandTotal(mk){if(BRAND_N[mk])return BRAND_N[mk];
- try{const k='cdx-bn-'+mk,c=JSON.parse(localStorage.getItem(k)||'null');if(c&&Date.now()-c.t<7*864e5)return BRAND_N[mk]=c}catch(_){}
+ try{const k='cdx-bn2-'+mk,c=JSON.parse(localStorage.getItem(k)||'null');if(c&&Date.now()-c.t<7*864e5)return BRAND_N[mk]=c}catch(_){}
  if(IN_CLAUDE||!BASE||!navigator.onLine)return null;
  try{const r=await fetch(BASE+'/db',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({query:mk})}).then(r=>r.json());
   if(!r||!r.matched||!Array.isArray(r.results)||!r.results.length)return null;
-  const v={n:r.results.length,list:r.results.map(m=>normM(tidy(String(m.model||'')))),t:Date.now()};
-  try{localStorage.setItem('cdx-bn-'+mk,JSON.stringify(v))}catch(_){}return BRAND_N[mk]=v}catch(_){return null}}
-function brandLine(mk,worth){const el=$('cShown'),show=b=>{const have=brandHave(mk,b&&b.list);el.textContent=b?`${Math.min(have,b.n)}/${b.n} ${plural(mk)}${worth}`:`${have} ${have===1?'model':'models'} of ${mk}${worth}`};
+  const ms=r.results.map(m=>({model:tidy(String(m.model||'')),yearFrom:+m.yearFrom||0,yearTo:+m.yearTo||0,body:['suv','truck'].includes(m.body)?m.body:'sedan'}));
+  const v={n:ms.length,list:ms.map(m=>normM(m.model)),models:ms,t:Date.now()};
+  try{localStorage.setItem('cdx-bn2-'+mk,JSON.stringify(v))}catch(_){}return BRAND_N[mk]=v}catch(_){return null}}
+function brandLine(mk,worth){const el=$('cShown'),show=b=>{const have=brandHave(mk,b&&b.list);el.innerHTML=esc(b?`${Math.min(have,b.n)}/${b.n} ${plural(mk)}${worth}`:`${have} ${have===1?'model':'models'} of ${mk}${worth}`)+(IN_CLAUDE||!BASE?'':' <button type="button" class="dexlink" id="dexOpen">View Cardex ›</button>')};
  const b=BRAND_N[mk];show(b);if(!b)brandTotal(mk).then(v=>{if(v&&$('cMake').value===mk)show(v)})}
+/* ---------- Cardex page: every model of a brand, caught ones in colour, the rest as silhouettes ---------- */
+function brandMatch(mk,list){const mine=cars.filter(c=>(c.make||'').trim()===mk),byIdx=new Map(),extra=new Map();
+ mine.forEach(c=>{const n=normM(c.model);let best=-1,len=-1;(list||[]).forEach((x,i)=>{if(x&&(n===x||n.startsWith(x+' '))&&x.length>len){best=i;len=x.length}});
+  const put=(m,k)=>{const o=m.get(k);if(!o||RANK[rarOf(c)]>RANK[rarOf(o)])m.set(k,c)};if(best>=0)put(byIdx,best);else put(extra,n.split(' ')[0]||n)});
+ return{byIdx,extra:[...extra.values()]}}
+let dexCars=[];
+async function openDex(mk){const d=$('dexDlg');$('dxT').textContent=mk;$('dxS').textContent='Loading every '+mk+' model…';$('dxBar').style.width='0';
+ $('dxGrid').innerHTML=Array(9).fill('<div class="sk"></div>').join('');if(!d.open)d.showModal();
+ const b=await brandTotal(mk);if(!d.open||$('dxT').textContent!==mk)return;
+ if(!b||!b.models){$('dxS').textContent='Couldn’t load the '+mk+' models. Check your connection and try again.';$('dxGrid').innerHTML='';return}
+ const {byIdx,extra}=brandMatch(mk,b.list),yrs=m=>m.yearFrom?(m.yearFrom===m.yearTo?String(m.yearFrom):`${m.yearFrom}–${m.yearTo>=new Date().getFullYear()?'now':m.yearTo}`):'';
+ dexCars=[];const tiles=b.models.map((m,i)=>{const c=byIdx.get(i);dexCars.push(c||{...m,make:mk,db:true});return tile(c,m,i)});
+ extra.forEach(c=>{dexCars.push(c);tiles.push(tile(c,{model:c.model,yearFrom:0},dexCars.length-1))});
+ function tile(c,m,i){if(c){const r=rarOf(c);return`<button type="button" class="dxt got ${r==='divine'?'holo-b':'bt-'+r}" data-i="${i}" style="--rbc:var(--${r})">${cover(c)}<b>${esc(m.model)}</b><small>${esc(yrs(m)||c.year||'')}</small></button>`}
+  return`<button type="button" class="dxt" data-i="${i}"><div class="cv sil">${art({body:m.body,paint:'#000000'})}<span class="q">?</span></div><b>${esc(m.model)}</b><small>${esc(yrs(m))}</small></button>`}
+ const have=byIdx.size+extra.length,n=b.n;$('dxS').textContent=`${Math.min(have,n)} of ${n} models caught`+(have>=n?' · Complete!':'');$('dxBar').style.width=Math.min(100,have/n*100)+'%';
+ $('dxGrid').innerHTML=tiles.join('')}
+$('dxClose').onclick=()=>$('dexDlg').close();
+$('dexDlg').addEventListener('click',e=>{if(e.target===$('dexDlg')){$('dexDlg').close();return}
+ const t=e.target.closest('.dxt');if(!t)return;const c=dexCars[+t.dataset.i];if(!c)return;$('dexDlg').close();
+ if(!c.db){openSheet(c,'col');return}
+ go('search');$('sq').value=`${c.make} ${String(c.model).replace(/\s*\(.*?\)\s*/g,' ').trim()}`;runSearch(true);scrollTo(0,0)});
+$('cShown').addEventListener('click',e=>{if(e.target.closest('#dexOpen')){const mk=$('cMake').value;if(mk)openDex(mk)}});
 function colMatch(c){const r=$('cRar').value,m=$('cMake').value,b=$('cBody').value,e=$('cEra').value;
  if(r&&rarOf(c)!==r)return false;if(m&&(c.make||'').trim()!==m)return false;
  if(b&&(c.body||'').toLowerCase()!==b)return false;
