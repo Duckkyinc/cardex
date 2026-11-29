@@ -183,7 +183,7 @@ async function handle(request, env, ctx) {
           keys.push(...page.keys.map(k => k.name));
           cursor = page.list_complete ? null : page.cursor;
         } while (cursor && keys.length < 3000);
-        const cars = (await Promise.all(keys.map(k => KV.get(k, 'json')))).filter(Boolean);
+        const cars = (await Promise.all(keys.map(k => KV.get(k, 'json')))).filter(Boolean).map(({ photo, ...car }) => car);
         return reply({ cars });
       }
       const id = path.slice('/cars/'.length);
@@ -198,7 +198,7 @@ async function handle(request, env, ctx) {
         if (text.length > 300_000) return reply({ error: 'car too large' }, 413);
         let car; try { car = JSON.parse(text); } catch { return reply({ error: 'bad json' }, 400); }
         if (!car || typeof car !== 'object' || Array.isArray(car)) return reply({ error: 'bad car' }, 400);
-        car.id = id;
+        car.id = id; delete car.photo; // players' own photos are never stored
         await KV.put(prefix + id, JSON.stringify(car));
         return reply({ ok: true });
       }

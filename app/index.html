@@ -514,7 +514,7 @@ nav.tabs button[aria-current=page]::before{content:'';position:absolute;top:0;le
   <div id="acctIn" class="hide" style="display:grid;gap:12px">
     <h3 style="font-size:24px" id="aHello"></h3>
     <p class="note" style="margin:0" id="aSync"></p>
-    <p class="note" style="margin:0">Your collection is public: other players can find it by searching your username in Search → Players. Your own photos stay private.</p>
+    <p class="note" style="margin:0">Your collection is public: other players can find it by searching your username in Search → Players. Your own photos aren’t kept.</p>
     <div class="acts"><button class="btn r" id="aOut">Log out</button><button class="btn y" id="aClose">Done</button></div>
   </div>
 </div></dialog>
@@ -707,7 +707,9 @@ async function api(path,opt={}){
  const j=await r.json().catch(()=>({}));
  if(r.status===401&&tok&&path!=='/login'){tok=null;ls.set('cardex_token',null);syncErr='Your login expired. Log in again to keep syncing.';status()}
  if(!r.ok)throw{status:r.status,error:j.error||'Something went wrong'};return j}
-const clean=c=>{const{_dirty,...x}=c;return x};
+const clean=c=>{const{_dirty,photo,...x}=c;return x};
+// Your own photo is only used for the scan, never kept, so the app stays fast with thousands of cars.
+const noPhoto=c=>{if(!c||!('photo' in c))return c;const{photo,...x}=c;return x};
 async function save(c){if(tok)c._dirty=1;if(idb)await tx('readwrite',s=>s.put(c));cars=cars.filter(x=>x.id!==c.id).concat(c);renderCol();sync()}
 async function removeIds(ids){if(idb)for(const id of ids)await tx('readwrite',s=>s.delete(id));cars=cars.filter(c=>!ids.includes(c.id));
  if(tok)setDelQ([...new Set(delQ().concat(ids))]);renderCol();sync()}
@@ -717,7 +719,7 @@ async function sync(){
   let q=delQ();for(const id of q){await api('/cars/'+id,{method:'DELETE'});q=q.filter(x=>x!==id);setDelQ(q)}
   for(const c of cars.filter(c=>c._dirty)){await api('/cars/'+c.id,{method:'PUT',body:JSON.stringify(clean(c))});delete c._dirty;if(idb)await tx('readwrite',s=>s.put(c))}
   const {cars:cloud=[]}=await api('/cars');const gone=new Set(delQ()),have=new Set(cloud.map(c=>c.id));
-  const merged=cloud.filter(c=>c&&c.id&&!gone.has(c.id)).concat(cars.filter(c=>c._dirty&&!have.has(c.id)));
+  const merged=cloud.filter(c=>c&&c.id&&!gone.has(c.id)).map(noPhoto).concat(cars.filter(c=>c._dirty&&!have.has(c.id)));
   if(idb)await tx('readwrite',s=>{s.clear();merged.forEach(c=>s.put(c))});cars=merged;renderCol();setTimeout(backfillPhotos,500);
  }catch(e){if(tok)syncErr='Couldn’t reach your account. Your cars are safe on this phone and will sync later.'}
  finally{syncing=false;status();if(tok&&!syncErr&&(cars.some(c=>c._dirty)||delQ().length))setTimeout(sync,800)}}
@@ -732,7 +734,7 @@ async function backfillPhotos(){
  backfilling=true;try{await photos(need);let changed=false;
   for(const c of need){if(c.img){changed=true;if(idb)await tx('readwrite',s=>s.put(c))}}
   if(changed){renderCol();if(tab==='map')drawPins()}}catch(_){}finally{backfilling=false}}
-async function initStore(){try{idb=await openIdb();cars=(await tx('readonly',s=>s.getAll()))||[];navigator.storage?.persist?.().catch(()=>{})}
+async function initStore(){try{idb=await openIdb();cars=(await tx('readonly',s=>s.getAll()))||[];if(cars.some(c=>c&&'photo' in c)){cars=cars.map(noPhoto);await tx('readwrite',s=>{cars.forEach(c=>s.put(c))})}navigator.storage?.persist?.().catch(()=>{})}
  catch(_){idb=null;syncErr='This browser can’t save cars, so they reset when you close it.'}renderCol();status();sync();setTimeout(backfillPhotos,1500);
  addEventListener('online',sync);document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})}
 
@@ -1192,7 +1194,7 @@ $('hActs').addEventListener('click',async e=>{const b=e.target.closest('button')
  if(a==='discard'){$('sheet').close();clearShot()}
  if(a==='viewdup'&&pending){const d=dupOf(pending);$('sheet').close();clearShot();if(d){go('col');openSheet(d,'col')}return}
  if(a==='add'&&pending&&dupOf(pending)){toast('Already in your garage');return}
- if(a==='add'&&pending){b.disabled=true;const loc=locP?await locP:null;const c={...pending,id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),photo:lastThumb,ts:pendingTs||Date.now(),...(loc?{loc}:{})};
+ if(a==='add'&&pending){b.disabled=true;const loc=locP?await locP:null;const c={...pending,id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),ts:pendingTs||Date.now(),...(loc?{loc}:{})};
   try{await save(c);$('sheet').close();clearShot();toast(`Caught! ${nameOf(c)} added`)}catch(_){toast('Couldn’t save. Try again.');b.disabled=false}}
  if(a==='del'){if(!b.dataset.arm){b.dataset.arm=1;b.textContent='Tap to confirm';return}
   try{await removeIds([sheetCar.id]);$('sheet').close();toast('Deleted')}catch(_){toast('Couldn’t delete. Try again.')}}});
