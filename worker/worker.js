@@ -161,11 +161,12 @@ async function handle(request, env, ctx) {
     if (request.method === 'GET' && path.startsWith('/u/')) {
       if (!KV) return reply({ error: 'not found' }, 404);
       const name = path.slice(3).toLowerCase();
-      if (!USER_RE.test(name) || !(await KV.get('u:' + name))) return reply({ error: 'No player with that name' }, 404);
+      const rec = USER_RE.test(name) ? await KV.get('u:' + name, 'json') : null;
+      if (!rec) return reply({ error: 'No player with that name' }, 404);
       const page = await KV.list({ prefix: `c:${name}:`, limit: 1000 });
       const cars = (await Promise.all(page.keys.map(k => KV.get(k.name, 'json')))).filter(Boolean)
         .map(({ photo, loc, ...car }) => car); // personal photos and catch locations stay private
-      return reply({ username: name, cars });
+      return reply({ username: name, joined: rec.created || 0, cars });
     }
 
     if (path === '/me' || path.startsWith('/cars')) {

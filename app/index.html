@@ -243,6 +243,20 @@ dl.spec dt{color:var(--mute)}dl.spec dd{margin:0;font-weight:600}
 .clu{min-width:40px;height:40px;padding:0 9px;border-radius:20px;border:3px solid var(--rc);background:#0d0f13e6;color:#fff;font-weight:800;font-size:15px;display:grid;place-items:center;box-shadow:0 2px 8px #0007,0 0 10px color-mix(in srgb,var(--rc) 50%,transparent);font-variant-numeric:tabular-nums}
 .clu.holo{border-color:transparent;background:linear-gradient(#0d0f13,#0d0f13) padding-box,var(--holo) border-box;background-size:100% 100%,200% 100%;animation:holob 3s linear infinite}
 #map.far .clu{min-width:28px;height:28px;padding:0 6px;font-size:12px;border-width:2px}
+.pf{height:100%;overflow:auto;overscroll-behavior:contain;padding:12px 14px calc(18px + var(--bot))}
+#profDlg{height:92dvh}
+.pfbar{display:flex;justify-content:flex-end}.pfbar .btn{min-height:40px}
+.pfhead{display:flex;align-items:center;gap:14px;margin-top:-8px}
+.pfav{width:78px;height:78px;flex:none;border-radius:50%;padding:3px;background:var(--rc,var(--line));box-shadow:0 0 16px color-mix(in srgb,var(--rc,transparent) 45%,transparent)}
+.pfav.holo{background:var(--holo);background-size:200% 100%;animation:holof 3s linear infinite}
+.pfav>div{width:100%;height:100%;border-radius:50%;overflow:hidden;background:light-dark(#eef0f3,#22262c);display:grid;place-items:center;font-size:32px;font-weight:800;text-transform:uppercase}
+.pfav img{width:100%;height:100%;object-fit:cover}.pfav svg{width:130%;margin-top:8px}
+.pfwho{min-width:0}.pfwho h2{margin:0;font-size:24px;font-stretch:115%;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pfwho p{margin:3px 0 0;color:var(--mute);font-size:14px}
+.pfr{margin:12px 0 4px}.pfr button{pointer-events:none}
+.pfh{margin:18px 0 8px;font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--mute);font-weight:800}
+.pfshow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pfshow .card h4{font-size:13px}.pfshow .card .mt{font-size:11.5px}.pfshow .card .bd{padding:7px 8px 8px}
+.pfbr{display:flex;flex-wrap:wrap;gap:6px}.pfbr span{padding:6px 10px;border-radius:8px;background:var(--panel2,#23272e);font-weight:700;font-size:13.5px}.pfbr span b{color:var(--mute);font-weight:700;margin-left:4px}
 .dexlink{color:var(--acctxt);font-weight:700;padding:6px 0 6px 6px;white-space:nowrap}
 #dexDlg{height:92dvh}
 .dx{height:100%;display:flex;flex-direction:column;padding:14px 14px 0}
@@ -539,6 +553,19 @@ nav.tabs button[aria-current=page]::before{content:'';position:absolute;top:0;le
     <div class="acts"><button class="btn r" id="aOut">Log out</button><button class="btn y" id="aClose">Done</button></div>
   </div>
 </div></dialog>
+<dialog id="profDlg" aria-label="Player profile"><div class="pf" id="pf">
+  <div class="pfbar"><button class="btn g" id="pfClose" type="button">Done</button></div>
+  <div class="pfhead"><div class="pfav" id="pfAv"></div><div class="pfwho"><h2 id="pfName"></h2><p id="pfSub"></p></div></div>
+  <div class="stats" style="margin-top:14px"><div class="stat"><b id="pfCount">0</b><span>Cars</span></div><div class="stat"><b id="pfValue">$0</b><span>Value</span></div><div class="stat"><b id="pfBrands">0</b><span>Brands</span></div></div>
+  <div class="rbar pfr" id="pfRar"></div>
+  <div id="pfShowW"><h4 class="pfh">Top catches</h4><div class="pfshow" id="pfShow"></div></div>
+  <div id="pfBrW"><h4 class="pfh">Favourite brands</h4><div class="pfbr" id="pfBr"></div></div>
+  <h4 class="pfh" id="pfAllH">All cars</h4>
+  <div class="grid" id="pfGrid"></div>
+  <button class="btn g hide" id="pfMore" type="button" style="width:100%;margin-top:12px">Show more</button>
+  <p class="note" id="pfNote" style="margin:14px 0 0"></p>
+  <div class="acts hide" id="pfMine" style="margin-top:12px"><button class="btn g" id="pfAcct" type="button">Account</button></div>
+</div></dialog>
 <dialog id="dexDlg" aria-label="Cardex"><div class="dx"><div class="dxh"><div><h2 id="dxT"></h2><p id="dxS"></p></div><button class="btn g" id="dxClose" type="button">Done</button></div><div class="dxbar"><i id="dxBar"></i></div><div class="dxgrid" id="dxGrid"></div></div></dialog>
 <dialog id="qDlg" aria-label="Saved photos"><div class="qd"><div class="qh"><b>Saved photos</b><button class="btn g" id="qClose" type="button">Done</button></div><p class="note" id="qInfo"></p><div class="ql" id="qList"></div></div></dialog>
 <dialog class="viewer" id="viewer" aria-label="Your photo"><img id="vImg" alt="Your photo"><button class="vclose" id="vClose" aria-label="Close">✕</button><button class="vsave" id="vSave" type="button">Save photo</button><div class="vcap" id="vCap"></div></dialog>
@@ -769,7 +796,7 @@ $('aUser').addEventListener('input',()=>{const v=$('aUser').value;const low=v.to
 function seg(up){signup=up;$('segUp').setAttribute('aria-selected',up);$('segIn').setAttribute('aria-selected',!up);$('aGo').textContent=up?'Create account':'Log in';
  $('aPass').autocomplete=up?'new-password':'current-password';$('aWarn').classList.toggle('hide',!up);$('aErr').classList.add('hide')}
 $('segUp').onclick=()=>seg(true);$('segIn').onclick=()=>seg(false);
-$('acctBtn').onclick=()=>{$('acctOut').classList.toggle('hide',!!tok);$('acctIn').classList.toggle('hide',!tok);$('aHello').textContent='Hi, '+uname;status();$('acctDlg').showModal()};
+$('acctBtn').onclick=()=>{if(tok){openProfile(uname);return}$('acctOut').classList.toggle('hide',!!tok);$('acctIn').classList.toggle('hide',!tok);$('aHello').textContent='Hi, '+uname;status();$('acctDlg').showModal()};
 $('aClose').onclick=()=>$('acctDlg').close();
 $('acctDlg').addEventListener('click',e=>{if(e.target===$('acctDlg'))$('acctDlg').close()});
 $('acctForm').addEventListener('submit',async e=>{e.preventDefault();const b=$('aGo'),u=$('aUser').value.trim().toLowerCase(),pw=$('aPass').value;
@@ -784,7 +811,7 @@ $('acctForm').addEventListener('submit',async e=>{e.preventDefault();const b=$('
 function aErr(t){$('aErr').textContent=t;$('aErr').classList.remove('hide')}
 $('aOut').onclick=async()=>{const b=$('aOut');if(!b.dataset.arm&&(cars.some(c=>c._dirty)||delQ().length)){b.dataset.arm=1;b.textContent='Unsynced cars will be lost. Log out?';return}
  delete b.dataset.arm;b.textContent='Log out';api('/logout',{method:'POST'}).catch(()=>{});tok=null;uname=null;['cardex_token','cardex_user','cardex_del'].forEach(k=>ls.set(k,null));
- if(idb)await tx('readwrite',s=>s.clear());cars=[];renderCol();status();$('acctDlg').close();toast('Logged out. This phone’s copy was cleared.')};
+ if(idb)await tx('readwrite',s=>s.clear());cars=[];renderCol();status();$('acctDlg').close();if($('profDlg').open)$('profDlg').close();toast('Logged out. This phone’s copy was cleared.')};
 
 /* ---------- tabs ---------- */
 // Phone test that's ready immediately (used to lock the camera tab in place).
@@ -1444,13 +1471,39 @@ async function findPlayers(){
   $('uList').innerHTML=users.length?users.map(u=>`<button class="urow" data-u="${esc(u)}"><i>${esc(u[0])}</i>@${esc(u)}${u===uname?' <span class="note">(you)</span>':''}</button>`).join(''):'<p class="note">No players found.</p>'}
  catch(_){if(me===uN)$('uList').innerHTML='<p class="err">Couldn’t reach the server. Try again.</p>'}}
 $('uList').addEventListener('click',e=>{const b=e.target.closest('.urow');if(b)openProfile(b.dataset.u)});
+// Player profiles: your own (tap the profile button) or anyone's (Search → Players).
+let pfCars=[],pfShown=0,pfOwn=false;const PF_PAGE=12;
+function pfRender(list,own,u,joined){pfCars=list;pfOwn=own;pfShown=0;
+ const top=list[0],r=top?rarOf(top):'';const av=$('pfAv');av.className='pfav'+(r==='divine'?' holo':'');av.style.setProperty('--rc',r?`var(--${r})`:'var(--line)');
+ av.innerHTML=`<div>${top?(okImg(top.img)?`<img src="${esc(top.img)}" alt="">`:art(top)):esc(u[0]||'?')}</div>`;
+ $('pfName').textContent='@'+u+(own?' (you)':'');
+ const best=top?`Best catch: ${nameOf(top)}`:'No cars caught yet';$('pfSub').textContent=[joined?'Joined '+new Date(joined).toLocaleDateString(undefined,{month:'short',year:'numeric'}):'',best].filter(Boolean).join(' · ');
+ $('pfCount').textContent=list.length;$('pfValue').textContent=short(list.reduce((t,c)=>t+(c.value||0),0));
+ const br={};list.forEach(c=>{const m=(c.make||'').trim();if(m)br[m]=(br[m]||0)+1});const brs=Object.entries(br).sort((a,b)=>b[1]-a[1]);$('pfBrands').textContent=brs.length;
+ const cnt={};list.forEach(c=>{const k=rarOf(c);cnt[k]=(cnt[k]||0)+1});
+ $('pfRar').innerHTML=Object.keys(RANK).map(k=>`<button type="button" tabindex="-1" class="${cnt[k]?'':'z'}${k==='divine'?' dv':''}" style="--c:var(--${k})">${cnt[k]||0}<i></i><span>${k==='uncommon'?'Uncom.':k}</span></button>`).join('');
+ $('pfShowW').classList.toggle('hide',!list.length);$('pfShow').innerHTML=list.slice(0,3).map((c,i)=>card(c,i,false,true)).join('');
+ $('pfBrW').classList.toggle('hide',!brs.length);$('pfBr').innerHTML=brs.slice(0,6).map(([m,n])=>`<span>${esc(m)}<b>${n}</b></span>`).join('');
+ $('pfAllH').classList.toggle('hide',list.length<=3);$('pfGrid').innerHTML='';pfMore();
+ $('pfMine').classList.toggle('hide',!own);
+ $('pfNote').textContent=own?'This is what other players see when they look you up, minus your map pins. Your own photos aren’t kept.':list.length?'Locations and personal photos are never shown.':'This player hasn’t caught any cars yet.';fitStats()}
+function pfMore(){const list=pfCars.length>3?pfCars:[];const next=list.slice(pfShown,pfShown+PF_PAGE);
+ $('pfGrid').insertAdjacentHTML('beforeend',next.map((c,i)=>card(c,pfShown+i,false,false)).join(''));pfShown+=next.length;$('pfMore').classList.toggle('hide',pfShown>=list.length)}
+$('pfMore').onclick=pfMore;
+$('pfClose').onclick=()=>$('profDlg').close();
+$('pfAcct').onclick=()=>{$('acctOut').classList.add('hide');$('acctIn').classList.remove('hide');$('aHello').textContent='Hi, '+uname;status();$('acctDlg').showModal()};
+$('profDlg').addEventListener('click',e=>{if(e.target===$('profDlg')){$('profDlg').close();return}
+ const b=e.target.closest('.card');if(!b)return;const c=pfCars[+b.dataset.i];if(c)openSheet(c,pfOwn?'col':'search')});
+const joinedAt={};
 async function openProfile(u){
- $('sMain').classList.add('hide');$('sSeg').classList.add('hide');$('prof').classList.remove('hide');$('profName').textContent='@'+u;
- $('pGrid').innerHTML=Array(4).fill('<div class="sk"></div>').join('');$('pEmpty').classList.add('hide');['pCount','pValue','pRare'].forEach(k=>$(k).textContent='…');scrollTo(0,0);
- try{const r=await api('/u/'+encodeURIComponent(u));prof=(r.cars||[]).map(c=>({...norm(c),img:okImg(c.img)?c.img:'',imgL:okImg(c.imgL)?c.imgL:'',ts:c.ts})).sort(SORTS.rarity);
-  $('pGrid').innerHTML=prof.map((c,i)=>card(c,i,false,i<4)).join('');$('pEmpty').classList.toggle('hide',prof.length>0);
-  $('pCount').textContent=prof.length;$('pValue').textContent=short(prof.reduce((t,c)=>t+(c.value||0),0));$('pRare').textContent=prof[0]?prof[0].model||prof[0].make:'–';fitStats()}
- catch(e){$('pGrid').innerHTML=`<p class="err">${esc(e&&e.status===404?'No player with that name.':'Couldn’t load this profile. Try again.')}</p>`}}
+ const own=!!tok&&u===uname,d=$('profDlg');$('pf').scrollTop=0;
+ if(own){pfRender([...cars].sort(SORTS.rarity),true,u,joinedAt[u]);if(!d.open)d.showModal();
+  if(!joinedAt[u])api('/u/'+encodeURIComponent(u)).then(r=>{if(r&&r.joined){joinedAt[u]=r.joined;if(d.open&&pfOwn)pfRender([...cars].sort(SORTS.rarity),true,u,r.joined)}}).catch(()=>{});return}
+ pfRender([],false,u,0);$('pfSub').textContent='Loading…';$('pfShowW').classList.add('hide');$('pfGrid').innerHTML=Array(4).fill('<div class="sk"></div>').join('');$('pfNote').textContent='';if(!d.open)d.showModal();
+ try{const r=await api('/u/'+encodeURIComponent(u));const list=(r.cars||[]).map(c=>({...norm(c),img:okImg(c.img)?c.img:'',imgL:okImg(c.imgL)?c.imgL:'',ts:c.ts})).sort(SORTS.rarity);
+  if(r.joined)joinedAt[u]=r.joined;if(d.open&&$('pfName').textContent==='@'+u)pfRender(list,false,u,r.joined);
+  const need=list.filter(c=>!c.img);if(need.length){await photos(need);if(d.open&&$('pfName').textContent==='@'+u)pfRender(list,false,u,r.joined)}}
+ catch(e){$('pfGrid').innerHTML=`<p class="err" style="grid-column:1/-1">${esc(e&&e.status===404?'No player with that name.':'Couldn’t load this profile. Try again.')}</p>`;$('pfSub').textContent=''}}
 $('profBack').onclick=()=>{$('prof').classList.add('hide');$('sMain').classList.remove('hide');$('sSeg').classList.remove('hide')};
 $('pGrid').addEventListener('click',e=>{const b=e.target.closest('.card');if(!b)return;const c=prof[+b.dataset.i];if(c)openSheet(c,'search')});
 
@@ -1572,7 +1625,7 @@ function swipeClose(d){let y0=0,x0=0,dy=0,t0=0,on=false,dead=false;
   if(dy>Math.min(140,d.offsetHeight*.25)||(fast&&dy>40)){d.style.transition='transform .2s ease-in';d.style.transform='translateY(100%)';setTimeout(()=>{d.close();d.style.transition='';d.style.transform=''},190)}
   else{d.style.transition='transform .22s ease-out';d.style.transform='';setTimeout(()=>{d.style.transition=''},230)}});
  d.addEventListener('touchcancel',()=>{on=false;d.style.transition='';d.style.transform=''})}
-['sheet','dexDlg','qDlg','acctDlg','iosDlg'].forEach(id=>{const d=$(id);if(d)swipeClose(d)});
+['sheet','dexDlg','qDlg','acctDlg','iosDlg','profDlg'].forEach(id=>{const d=$(id);if(d)swipeClose(d)});
 
 /* ---------- install as an app (Android prompt, iPhone instructions) ---------- */
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
