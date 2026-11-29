@@ -98,6 +98,19 @@ dialog#sheet{max-height:92dvh;overflow:hidden;overscroll-behavior:contain}
 .brandh{display:flex;align-items:center;gap:10px}.brandh img{width:40px;height:40px;border-radius:10px;flex:none}
 .stat b.narrow{font-stretch:100%}.stat b.wrap{font-stretch:100%;white-space:normal;text-overflow:clip;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .stat span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.stats .stat:first-child{flex:.7}.stats .stat:last-child{flex:1.35}@media (max-width:380px){.stat{padding:0 10px}.stat span{font-size:9.5px;letter-spacing:.06em}}
+/* Camera tab never scrolls: exactly one screen tall, the camera box takes whatever room is left. */
+#v-cam:has(#camUi:not(.hide)){height:100dvh;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column}
+#camUi:not(.hide){flex:1;min-height:0;display:flex;flex-direction:column}
+#camUi>*{flex:none}
+#camUi>.vf{flex:1 1 auto;aspect-ratio:auto;height:auto;max-height:none;min-height:180px;width:100%}
+#camUi .shutter-row{margin-top:14px}#camUi .hint{margin-top:8px}#camUi .qbtn{margin-top:10px}
+#camUi .inst{padding:8px 8px 8px 10px;margin-bottom:10px}#camUi .inst span{min-width:0}#camUi .inst b,#camUi .inst small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#camUi .inst:not(.hide)+.vf{max-height:none}
+/* the drawn car and text scale with the camera box so they never overlap */
+#camUi>.vf{container-type:size}
+#camUi .idle{gap:10px;padding:16px}#camUi .idle svg{width:auto;max-width:min(260px,62%);max-height:32cqh}
+@container (max-height:260px){#camUi .idle svg{display:none}#camUi .idle p{font-size:14px}}
+@media (max-height:700px){#camUi .hint{display:none}#camUi .inst img{width:34px;height:34px}#camUi .inst small{display:none}#camUi .shutter-row{margin-top:10px}#camUi .shutter{width:70px;height:70px}#camUi .shutter i{width:54px;height:54px}}
 .live.ok{background:var(--acc);color:var(--accink)}
 .msg{position:absolute;left:12px;right:12px;bottom:12px;z-index:4;background:#000d;color:#fff;border-radius:14px;padding:12px 14px;font-size:15px}
 .msg b{display:block}
@@ -311,7 +324,7 @@ nav.tabs button[aria-current=page]::before{content:'';position:absolute;top:0;le
   </div>
   <div id="camUi">
   <div class="vh"><h1 class="brandh"><img src="../icons/icon-192-v3.png" alt="" width="40" height="40">Cardex</h1><span class="note" id="camCount"></span></div>
-  <div class="inst hide" id="inst"><img src="../icons/icon-192-v3.png" alt="" width="44" height="44"><span><b>Get the Cardex app</b><small>Add it to your home screen</small></span><button class="btn y" id="instGo">Install</button><button class="x" id="instX" aria-label="Not now">✕</button></div>
+  <div class="inst hide" id="inst"><img src="../icons/icon-192-v3.png" alt="" width="44" height="44"><span><b>Get the app</b><small>Add it to your home screen</small></span><button class="btn y" id="instGo">Install</button><button class="x" id="instX" aria-label="Not now">✕</button></div>
   <div class="vf" id="vf">
     <i class="br a"></i><i class="br b"></i><i class="br c"></i><i class="br d"></i>
     <video id="video" playsinline muted autoplay class="hide"></video>
